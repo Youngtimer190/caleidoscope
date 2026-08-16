@@ -1,0 +1,385 @@
+import { useState, useRef } from 'react'
+import { X, Plus, Check, Calendar, Flag } from 'lucide-react'
+import { useProject, STATUSES, STATUS_MAP, PRIORITIES, PRIORITY_KEYS, uid } from '../store'
+import { useEditor, useToast, useEscape } from '../ui'
+import { addDays, todayISO } from '../utils'
+
+function Field({ label, children, hint }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 flex items-baseline justify-between text-[13px] font-semibold text-slate-600 dark:text-slate-300">
+        {label}
+        {hint && <span className="text-[11px] font-normal text-slate-400">{hint}</span>}
+      </span>
+      {children}
+    </label>
+  )
+}
+
+function Segmented({ value, onChange, options }) {
+  return (
+    <div className="grid gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
+      {options.map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          onClick={() => onChange(opt.value)}
+          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[13px] font-semibold transition-all ${
+            value === opt.value
+              ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+              : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+          }`}
+        >
+          {opt.dot && <span className={`h-2 w-2 rounded-full ${opt.dot}`} />}
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export default function TaskModal() {
+  const { editorTask, closeEditor } = useEditor()
+  const { addTask, updateTask, deleteTask } = useProject()
+  const { toast } = useToast()
+  const isNew = editorTask._new === true
+
+  const [title, setTitle] = useState(editorTask.title || '')
+  const [description, setDescription] = useState(editorTask.description || '')
+  const [status, setStatus] = useState(editorTask.status || 'todo')
+  const [priority, setPriority] = useState(editorTask.priority || 'medium')
+  const [dueDate, setDueDate] = useState(editorTask.dueDate || '')
+  const [dueDateEnd, setDueDateEnd] = useState(editorTask.dueDateEnd || '')
+  const [tags, setTags] = useState(editorTask.tags || [])
+  const [tagInput, setTagInput] = useState('')
+  const [assignee, setAssignee] = useState(editorTask.assignee || '')
+  const [subtasks, setSubtasks] = useState(editorTask.subtasks || [])
+  const [subInput, setSubInput] = useState('')
+  const [error, setError] = useState('')
+  const dueDateRef = useRef(null)
+  const dueDateEndRef = useRef(null)
+
+  useEscape(closeEditor)
+
+  const addTag = () => {
+    const t = tagInput.trim().replace(/^#/, '').replace(/[,#]/g, '')
+    if (t && !tags.some((x) => x.toLowerCase() === t.toLowerCase())) setTags([...tags, t])
+    setTagInput('')
+  }
+
+  const addSub = () => {
+    const t = subInput.trim()
+    if (t) setSubtasks([...subtasks, { id: uid('s'), title: t, done: false }])
+    setSubInput('')
+  }
+
+  const save = () => {
+    if (!title.trim()) {
+      setError('Podaj tytuł zadania.')
+      return
+    }
+    if (!dueDate.trim()) {
+      setError('Termin (start) jest wymagany.')
+      return
+    }
+    if (dueDateEnd && dueDateEnd < dueDate) {
+      setError('Data zakończenia nie może być wcześniejsza niż start.')
+      return
+    }
+    const payload = {
+      title: title.trim(),
+      description: description.trim(),
+      status,
+      priority,
+      dueDate,
+      dueDateEnd: dueDateEnd || null,
+      tags,
+      assignee: assignee.trim() || null,
+      subtasks,
+    }
+    if (isNew) {
+      addTask(payload)
+      toast('Zadanie dodane 🚀', 'success')
+    } else {
+      updateTask({ ...editorTask, ...payload })
+      toast('Zapisano zmiany', 'success')
+    }
+    closeEditor()
+  }
+
+  const remove = () => {
+    deleteTask(editorTask.id)
+    toast('Usunięto zadanie', 'default')
+    closeEditor()
+  }
+
+  const quickDates = [
+    { label: 'Dziś', val: todayISO() },
+    { label: 'Jutro', val: addDays(1) },
+    { label: '+7 dni', val: addDays(7) },
+  ]
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
+      <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm animate-fade-in" onClick={closeEditor} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="card relative flex max-h-[92vh] w-full max-w-xl animate-modal-in flex-col overflow-hidden"
+      >
+        {/* Głowa */}
+        <div className="flex items-center justify-between border-b border-slate-200/70 px-5 py-4 dark:border-white/10">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              {isNew ? 'Nowe zadanie' : 'Edytuj zadanie'}
+            </h2>
+            <p className="text-xs text-slate-400">{isNew ? 'Dodaj coś do swojej tablicy' : 'Wprowadź zmiany i zapisz'}</p>
+          </div>
+          <button onClick={closeEditor} className="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white" aria-label="Zamknij">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+          <Field label="Tytuł">
+            <input
+              autoFocus
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value)
+                setError('')
+              }}
+              onKeyDown={(e) => e.key === 'Enter' && !subInput && save()}
+              placeholder="np. Przygotować raport miesięczny"
+              className={`input ${error ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
+            />
+            {error && <span className="mt-1 inline-block text-xs font-medium text-rose-500">{error}</span>}
+          </Field>
+
+          <Field label="Opis" hint="opcjonalnie">
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={2}
+              placeholder="Kilka szczegółów…"
+              className="input resize-none"
+            />
+          </Field>
+
+          <Field label="Status">
+            <Segmented
+              value={status}
+              onChange={setStatus}
+              options={STATUSES.map((s) => ({ value: s.id, label: s.label, dot: s.dot }))}
+            />
+          </Field>
+
+          <Field label="Priorytet">
+            <Segmented
+              value={priority}
+              onChange={setPriority}
+              options={PRIORITY_KEYS.map((k) => ({
+                value: k,
+                label: PRIORITIES[k].label,
+                dot: PRIORITIES[k].dot,
+              }))}
+            />
+          </Field>
+
+          <Field label="Termin rozpoczęcia" hint="Wymagane">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 cursor-pointer" onClick={(e) => {
+  e.stopPropagation();
+  const input = dueDateRef.current;
+  if (input?.showPicker) {
+    input.showPicker();
+  } else {
+    input?.focus();
+  }
+}}>
+                  <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    ref={dueDateRef}
+                    type="date"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    className={`input pl-9 ${!dueDate && error ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
+                    required
+                    aria-label="Data rozpoczęcia zadania"
+                  />
+                </div>
+                <div className="flex gap-1">
+                  {quickDates.map((q) => (
+                    <button
+                      key={q.label}
+                      type="button"
+                      onClick={() => setDueDate(q.val)}
+                      className={`rounded-lg border px-2.5 py-2 text-xs font-semibold transition ${
+                        dueDate === q.val
+                          ? 'border-navy-300 bg-navy-50 text-navy-700 dark:border-navy-500/50 dark:bg-navy-500/15 dark:text-navy-300'
+                          : 'border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:text-slate-400'
+                      }`}
+                    >
+                      {q.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                Data rozpoczęcia (wymagana)
+              </p>
+            </div>
+          </Field>
+          <Field label="Termin zakończenia" hint="Opcjonalne">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 cursor-pointer" onClick={(e) => {
+  e.stopPropagation();
+  const input = dueDateEndRef.current;
+  if (input?.showPicker) {
+    input.showPicker();
+  } else {
+    input?.focus();
+  }
+}}>
+                  <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    ref={dueDateEndRef}
+                    type="date"
+                    value={dueDateEnd}
+                    onChange={(e) => setDueDateEnd(e.target.value)}
+                    className="input pl-9"
+                    placeholder="RYYY-MM-DD"
+                    aria-label="Data zakończenia zadania"
+                  />
+                </div>
+                <div className="flex gap-1">
+                  {quickDates.map((q) => (
+                    <button
+                      key={q.label}
+                      type="button"
+                      onClick={() => setDueDateEnd(q.val)}
+                      className={`rounded-lg border px-2.5 py-2 text-xs font-semibold transition ${
+                        dueDateEnd === q.val
+                          ? 'border-navy-300 bg-navy-50 text-navy-700 dark:border-navy-500/50 dark:bg-navy-500/15 dark:text-navy-300'
+                          : 'border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:text-slate-400'
+                      }`}
+                    >
+                      {q.label}
+                    </button>
+                  ))}
+                </div>
+                {dueDateEnd && (
+                  <button
+                    type="button"
+                    onClick={() => setDueDateEnd('')}
+                    className="rounded-lg border border-transparent px-2.5 py-2 text-xs font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                  >
+                    Wyczyść koniec
+                  </button>
+                )}
+              </div>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                Data zakończenia (opcjonalnie). Musi być równa lub późniejsza niż data rozpoczęcia.
+              </p>
+            </div>
+          </Field>
+
+          <Field label="Osoba odpowiedzialna" hint="Imię i nazwisko">
+            <div className="relative">
+              <Flag className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                value={assignee}
+                onChange={(e) => setAssignee(e.target.value)}
+                placeholder="np. Anna"
+                className="input pl-9"
+              />
+            </div>
+          </Field>
+
+          <Field label="Etykiety" hint="Enter aby dodać">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-2 dark:border-white/10 dark:bg-white/5">
+              {tags.map((tag) => (
+                <span key={tag} className="chip shrink-0 bg-navy-50 text-navy-600 ring-1 ring-inset ring-navy-200/70 dark:bg-navy-500/10 dark:text-navy-300 dark:ring-navy-500/30">
+                  #{tag}
+                  <button type="button" onClick={() => setTags(tags.filter((t) => t !== tag))} className="ml-0.5 -mr-0.5 rounded-full p-0.5 hover:bg-navy-500/20" aria-label={`Usuń etykietę ${tag}`}>
+                    <X className="h-2.5 w-2.5" />
+                  </button>
+                </span>
+              ))}
+              <input
+                value={tagInput}
+                onChange={(e) => setTagInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ',') {
+                    e.preventDefault()
+                    addTag()
+                  }
+                }}
+                onBlur={addTag}
+                placeholder={tags.length ? '' : 'Dodaj etykietę…'}
+                className="min-w-[110px] flex-1 bg-transparent px-1 py-1 text-sm outline-none placeholder:text-slate-400"
+              />
+            </div>
+          </Field>
+
+          <Field label={`Podzadania ${subtasks.length ? `(${subtasks.filter((s) => s.done).length}/${subtasks.length})` : ''}`}>
+            <div className="space-y-1.5">
+              {subtasks.map((s) => (
+                <div key={s.id} className="group flex items-center gap-2 rounded-lg border border-slate-200/80 px-2 py-1.5 dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setSubtasks(subtasks.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)))}
+                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 transition ${
+                      s.done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600'
+                    }`}
+                  >
+                    {s.done && <Check className="h-2.5 w-2.5 animate-pop" strokeWidth={3} />}
+                  </button>
+                  <span className={`flex-1 text-sm ${s.done ? 'text-slate-400 line-through' : 'text-slate-700 dark:text-slate-200'}`}>{s.title}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSubtasks(subtasks.filter((x) => x.id !== s.id))}
+                    className="rounded-md p-1 text-slate-300 opacity-0 transition hover:text-rose-500 group-hover:opacity-100 dark:text-slate-600"
+                    aria-label="Usuń podzadanie"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+              <div className="flex gap-1.5">
+                <input
+                  value={subInput}
+                  onChange={(e) => setSubInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && addSub()}
+                  placeholder="Dodaj podzadanie…"
+                  className="input"
+                />
+                <button type="button" onClick={addSub} className="btn-ghost shrink-0 border border-slate-200 dark:border-white/10" aria-label="Dodaj podzadanie">
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </Field>
+        </div>
+
+        {/* Stopka */}
+        <div className="flex items-center justify-between gap-2 border-t border-slate-200/70 px-5 py-4 dark:border-white/10">
+          {isNew ? (
+            <span className="hidden text-xs text-slate-400 sm:block">Esc aby anulować</span>
+          ) : (
+            <button onClick={remove} className="btn-ghost px-2 py-2 text-rose-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10">
+              Usuń
+            </button>
+          )}
+          <div className="flex items-center gap-2">
+            <button onClick={closeEditor} className="btn-ghost">Anuluj</button>
+            <button onClick={save} className="btn-primary">{isNew ? 'Dodaj zadanie' : 'Zapisz zmiany'}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
