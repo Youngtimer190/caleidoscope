@@ -64,7 +64,7 @@ export default function TaskRowCard({ task }) {
       <button
         onClick={complete}
         aria-label={done ? 'Oznacz jako niezrobione' : 'Oznacz jako zrobione'}
-        className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 transition ${
+        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition active:scale-90 ${
           done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 text-transparent hover:border-navy-400 hover:text-navy-500 dark:border-slate-600'
         }`}
       >
@@ -101,13 +101,13 @@ export default function TaskRowCard({ task }) {
         </span>
       )}
 
-      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+      <div className="flex shrink-0 items-center gap-1 md:gap-0.5 md:opacity-0 md:transition-opacity md:group-hover:opacity-100">
         <button
           onClick={(e) => {
             e.stopPropagation()
             openEditor(task)
           }}
-          className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+          className="hidden rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 active:scale-90 dark:hover:bg-white/10 dark:hover:text-white sm:block"
           aria-label="Edytuj"
         >
           <Pencil className="h-4 w-4" />
@@ -120,7 +120,7 @@ export default function TaskRowCard({ task }) {
               e.stopPropagation()
               setShowUnarchiveConfirm(true)
             }}
-            className="rounded-lg p-2 text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-500/10"
+            className="rounded-lg p-2 text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-600 active:scale-90 dark:hover:bg-emerald-500/10"
             aria-label="Przywróć do Zrobione"
           >
             <RotateCcw className="h-4 w-4" />
@@ -129,7 +129,7 @@ export default function TaskRowCard({ task }) {
 
         <button
           onClick={confirmDelete}
-          className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+          className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 active:scale-90 dark:hover:bg-rose-500/10"
           aria-label="Usuń"
         >
           <Trash2 className="h-4 w-4" />

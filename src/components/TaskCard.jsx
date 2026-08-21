@@ -72,30 +72,30 @@ export default function TaskCard({ task, index }) {
           {/* Drag handle bar at top - separate from content */}
           <div
             {...provided.dragHandleProps}
-            className="relative -mx-3.5 -mt-3.5 mb-2 h-6 rounded-t-2xl flex items-center justify-between px-2 bg-slate-200/50 dark:bg-white/10 hover:bg-slate-200/80 dark:hover:bg-white/20 transition-colors cursor-grab active:cursor-grabbing group-hover:opacity-100 opacity-60"
+            className="relative -mx-3.5 -mt-3.5 mb-2 h-8 rounded-t-2xl flex items-center justify-between px-2 bg-slate-200/50 dark:bg-white/10 hover:bg-slate-200/80 dark:hover:bg-white/20 transition-colors cursor-grab touch-none active:cursor-grabbing group-hover:opacity-100 opacity-60"
             style={{ cursor: 'grab' }}
             aria-label="Przeciągnij zadanie"
           >
             <GripVertical className="h-4 w-4 text-slate-400" />
             {/* Action buttons on drag handle bar (consistent with StickyNote) */}
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               {/* Archive button - only for done tasks */}
               {done && !task.archived && (
                 <button
                   onClick={confirmArchive}
-                  className="rounded-lg p-1 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-400 transition opacity-0 group-hover:opacity-100"
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-400 transition active:scale-90 md:opacity-0 md:group-hover:opacity-100"
                   aria-label="Archiwizuj zadanie"
                 >
-                  <Archive className="h-3.5 w-3.5" />
+                  <Archive className="h-4 w-4" />
                 </button>
               )}
-              {/* Delete button */}
+              {/* Delete button - always visible on mobile, hover on desktop */}
               <button
                 onClick={confirmDelete}
-                className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 transition opacity-0 group-hover:opacity-100"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 transition active:scale-90 md:opacity-0 md:group-hover:opacity-100"
                 aria-label="Usuń zadanie"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -109,7 +109,7 @@ export default function TaskCard({ task, index }) {
             <button
               onClick={complete}
               aria-label={done ? 'Oznacz jako niezrobione' : 'Oznacz jako zrobione'}
-              className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 transition-all duration-200 ${
+              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-200 active:scale-90 ${
                 done
                   ? 'border-emerald-500 bg-emerald-500 text-white'
                   : 'border-slate-300 text-transparent hover:border-navy-400 hover:text-navy-400 dark:border-slate-600'

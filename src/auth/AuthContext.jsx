@@ -31,6 +31,46 @@ export function AuthProvider({ children }) {
     return () => subscription.unsubscribe()
   }, [])
 
+  // iOS pauzuje liczniki JS (autoRefreshToken) gdy PWA jest w tle. Przy powrocie
+  // do pierwszego planu / przywróceniu z BFCache proaktywnie odśwież sesję, gdy
+  // access token jest bliski wygaśnięcia. refreshSession() uderza do serwera
+  // i odpala TOKEN_REFRESHED przez istniejącą subskrypcję onAuthStateChange.
+  useEffect(() => {
+    let refreshing = false
+
+    const rehydrateSession = async () => {
+      if (refreshing) return
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return
+      const expiresAt = session.expires_at ?? 0
+      const now = Math.floor(Date.now() / 1000)
+      if (expiresAt - now >= 60) return // token jeszcze ważny — nic nie robimy
+      refreshing = true
+      try {
+        await supabase.auth.refreshSession()
+      } catch {
+        // Niepowodzenie odświeżania → onAuthStateChange odpala SIGNED_OUT,
+        // istniejąca subskrypcja czyści stan (poprawne dla faktycznie wygasłej sesji).
+      } finally {
+        refreshing = false
+      }
+    }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') rehydrateSession()
+    }
+    const onPageShow = (event) => {
+      if (event.persisted) rehydrateSession() // przywrócenie z BFCache
+    }
+
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('pageshow', onPageShow)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('pageshow', onPageShow)
+    }
+  }, [])
+
   const signUp = async (email, password) => {
     const { data, error } = await supabase.auth.signUp({ email, password })
     if (error) throw error

@@ -73,12 +73,12 @@ export default memo(function CalendarFilter({ onChange, disabled }) {
   return (
     <div data-cal-filter className="flex flex-wrap items-center gap-2.5 px-1">
       {/* Wybór miesiąca */}
-      <div className="relative" data-cal-filter>
+      <div className="relative min-w-0 flex-1 sm:flex-none" data-cal-filter>
         <button
           type="button"
           onClick={() => disabled || setOpenMonth((o) => !o)}
           disabled={disabled}
-          className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition min-w-[180px] cursor-pointer ${
+          className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition active:scale-[.97] sm:min-w-[180px] cursor-pointer ${
             disabled
               ? 'border-slate-200 bg-slate-50 text-slate-400 dark:border-white/10 dark:bg-white/5 cursor-not-allowed'
               : month
@@ -135,12 +135,12 @@ export default memo(function CalendarFilter({ onChange, disabled }) {
 
       {/* Wybór dnia (tylko gdy wybrany miesiąc) */}
       {month && (
-        <div className="relative" data-cal-filter>
+        <div className="relative min-w-0 flex-1 sm:flex-none" data-cal-filter>
           <button
             type="button"
             onClick={() => disabled || setOpenDay((o) => !o)}
             disabled={disabled || !availableDays.length}
-            className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition min-w-[140px] cursor-pointer ${
+            className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition active:scale-[.97] sm:min-w-[140px] cursor-pointer ${
               disabled || !availableDays.length
                 ? 'border-slate-200 bg-slate-50 text-slate-400 dark:border-white/10 dark:bg-white/5 cursor-not-allowed'
                 : day
@@ -204,7 +204,7 @@ export default memo(function CalendarFilter({ onChange, disabled }) {
             setMonth('')
             setDay('')
           }}
-          className="btn-ghost px-2 py-2 text-sm text-rose-500 hover:bg-rose-50 Dark:hover:bg-rose-500/10"
+          className="btn-ghost px-3 py-2 text-sm text-rose-500 hover:bg-rose-50 active:scale-95 dark:hover:bg-rose-500/10"
         >
           Wyczyść filtr
         </button>

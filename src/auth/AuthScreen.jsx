@@ -130,7 +130,7 @@ export default function AuthScreen() {
 
         <form onSubmit={handleSubmit} className={FORM_STYLES.form}>
           {error && (
-            <div className={FORM_STYLES.error}>
+            <div className={FORM_STYLES.error} role="alert">
               <AlertCircle className="h-3.5 w-3.5" />
               {error}
             </div>

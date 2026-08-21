@@ -14,7 +14,7 @@ import AllTasksView from './views/AllTasksView'
 import ArchiveView from './views/ArchiveView'
 import AuthScreen from './auth/AuthScreen'
 import ResetPasswordView from './views/ResetPasswordView'
-import { Loader2 } from 'lucide-react'
+import { Loader2, LayoutGrid, CalendarDays, ListTodo, Archive, Plus } from 'lucide-react'
 
 const VIEWS = {
   board: BoardView,
@@ -41,7 +41,7 @@ function AppInner() {
   }, [openEditor])
 
   return (
-    <div className="relative flex h-screen overflow-hidden bg-[#eef0f8] text-slate-900 dark:bg-[#0b0e16] dark:text-slate-100">
+    <div className="app-shell relative flex min-h-[100dvh] bg-[#eef0f8] text-slate-900 md:h-[100dvh] md:overflow-hidden dark:bg-[#0b0e16] dark:text-slate-100">
       {/* Dekoracyjna poświata tła */}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -top-32 right-1/4 h-72 w-72 rounded-full bg-navy-500/10 blur-3xl dark:bg-navy-500/[.07]" />
@@ -52,7 +52,7 @@ function AppInner() {
 
       <main className="relative z-0 flex min-w-0 flex-1 flex-col">
         <TopBar />
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-5 sm:px-6 lg:px-8 xl:max-w-[1400px] xl:mx-auto xl:w-full">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-24 pt-5 sm:px-6 md:pb-8 lg:px-8 xl:max-w-[1400px] xl:mx-auto xl:w-full">
           <ActiveView />
         </div>
       </main>
@@ -76,30 +76,35 @@ function MobileNav() {
   const { view, setView } = useNav()
   const { openEditor } = useEditor()
   const ITEMS = [
-    { id: 'board', label: 'Tablica', icon: '▦' },
-    { id: 'today', label: 'Dziś', icon: '◷' },
-    { id: 'all', label: 'Lista', icon: '☰' },
+    { id: 'board', label: 'Tablica', Icon: LayoutGrid },
+    { id: 'today', label: 'Dziś', Icon: CalendarDays },
+    { id: 'all', label: 'Lista', Icon: ListTodo },
+    { id: 'archive', label: 'Archiwum', Icon: Archive },
   ]
   return (
-    <nav className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-slate-200/70 bg-white/90 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur dark:border-white/5 dark:bg-slate-900/90 md:hidden">
-      {ITEMS.map((it) => (
-        <button
-          key={it.id}
-          onClick={() => setView(it.id)}
-          className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-1 text-[11px] font-semibold ${
-            view === it.id ? 'text-navy-600 dark:text-navy-300' : 'text-slate-400'
-          }`}
-        >
-          <span className="text-lg leading-none">{it.icon}</span>
-          {it.label}
-        </button>
-      ))}
+    <nav className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-slate-200/70 bg-white/90 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur dark:border-white/5 dark:bg-slate-900/90 md:hidden">
+      {ITEMS.map((it) => {
+        const Icon = it.Icon
+        const active = view === it.id
+        return (
+          <button
+            key={it.id}
+            onClick={() => setView(it.id)}
+            className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-2 text-[10px] font-semibold transition-all active:scale-95 ${
+              active ? 'text-navy-600 dark:text-navy-300' : 'text-slate-400 active:text-slate-500'
+            }`}
+          >
+            <Icon className={`h-5 w-5 ${active ? 'stroke-[2.4]' : 'stroke-2'}`} />
+            {it.label}
+          </button>
+        )
+      })}
       <button
         onClick={() => openEditor({ _new: true })}
-        className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-navy-600 to-navy-700 text-white shadow-lg shadow-navy-700/30"
+        className="ml-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-navy-600 to-navy-700 text-white shadow-lg shadow-navy-700/30 active:scale-95 active:shadow-md"
         aria-label="Nowe zadanie"
       >
-        +
+        <Plus className="h-6 w-6" strokeWidth={2.5} />
       </button>
     </nav>
   )

@@ -55,7 +55,10 @@ export default function TaskModal() {
   const [assignee, setAssignee] = useState(editorTask.assignee || '')
   const [subtasks, setSubtasks] = useState(editorTask.subtasks || [])
   const [subInput, setSubInput] = useState('')
-  const [error, setError] = useState('')
+  const [titleError, setTitleError] = useState('')
+  const [dateStartError, setDateStartError] = useState('')
+  const [dateEndError, setDateEndError] = useState('')
+  const titleRef = useRef(null)
   const dueDateRef = useRef(null)
   const dueDateEndRef = useRef(null)
 
@@ -74,16 +77,35 @@ export default function TaskModal() {
   }
 
   const save = () => {
-    if (!title.trim()) {
-      setError('Podaj tytuł zadania.')
-      return
-    }
-    if (!dueDate.trim()) {
-      setError('Termin (start) jest wymagany.')
-      return
-    }
+    let firstBadRef = null
+    let firstMsg = ''
+
+    const tErr = !title.trim() ? 'Podaj tytuł zadania.' : ''
+    setTitleError(tErr)
+    if (tErr && !firstBadRef) { firstBadRef = titleRef; firstMsg = tErr }
+
+    const sErr = !dueDate.trim() ? 'Wybierz datę rozpoczęcia.' : ''
+    setDateStartError(sErr)
+    if (sErr && !firstBadRef) { firstBadRef = dueDateRef; firstMsg = sErr }
+
+    let eErr = ''
     if (dueDateEnd && dueDateEnd < dueDate) {
-      setError('Data zakończenia nie może być wcześniejsza niż start.')
+      eErr = 'Data zakończenia jest wcześniejsza niż start.'
+    }
+    setDateEndError(eErr)
+    if (eErr && !firstBadRef) { firstBadRef = dueDateEndRef; firstMsg = eErr }
+
+    if (firstBadRef) {
+      const el = firstBadRef.current
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        // Focus the input so the keyboard/field is ready; for date inputs
+        // focus also surfaces the native picker affordance on mobile.
+        requestAnimationFrame(() => {
+          try { el.focus({ preventScroll: true }) } catch (_) { el.focus() }
+        })
+      }
+      toast(firstMsg, 'error')
       return
     }
     const payload = {
@@ -125,7 +147,7 @@ export default function TaskModal() {
       <div
         role="dialog"
         aria-modal="true"
-        className="card relative flex max-h-[92vh] w-full max-w-xl animate-modal-in flex-col overflow-hidden"
+        className="card relative flex max-h-[100dvh] w-full max-w-xl animate-modal-in flex-col overflow-hidden rounded-b-none pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:max-h-[92vh] sm:rounded-2xl sm:pb-0"
       >
         {/* Głowa */}
         <div className="flex items-center justify-between border-b border-slate-200/70 px-5 py-4 dark:border-white/10">
@@ -135,7 +157,7 @@ export default function TaskModal() {
             </h2>
             <p className="text-xs text-slate-400">{isNew ? 'Dodaj coś do swojej tablicy' : 'Wprowadź zmiany i zapisz'}</p>
           </div>
-          <button onClick={closeEditor} className="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white" aria-label="Zamknij">
+          <button onClick={closeEditor} className="rounded-xl p-2.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 active:scale-90 dark:hover:bg-white/10 dark:hover:text-white" aria-label="Zamknij">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -144,17 +166,22 @@ export default function TaskModal() {
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           <Field label="Tytuł">
             <input
+              ref={titleRef}
               autoFocus
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value)
-                setError('')
+                if (titleError) setTitleError('')
               }}
               onKeyDown={(e) => e.key === 'Enter' && !subInput && save()}
               placeholder="np. Przygotować raport miesięczny"
-              className={`input ${error ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
+              className={`input ${titleError ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
             />
-            {error && <span className="mt-1 inline-block text-xs font-medium text-rose-500">{error}</span>}
+            {titleError && (
+              <span role="alert" className="mt-1 flex items-center gap-1 text-xs font-medium text-rose-500">
+                {titleError}
+              </span>
+            )}
           </Field>
 
           <Field label="Opis" hint="opcjonalnie">
@@ -189,101 +216,116 @@ export default function TaskModal() {
 
           <Field label="Termin rozpoczęcia" hint="Wymagane">
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1 cursor-pointer" onClick={(e) => {
-  e.stopPropagation();
-  const input = dueDateRef.current;
-  if (input?.showPicker) {
-    input.showPicker();
-  } else {
-    input?.focus();
-  }
-}}>
-                  <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    ref={dueDateRef}
-                    type="date"
-                    value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                    className={`input pl-9 ${!dueDate && error ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
-                    required
-                    aria-label="Data rozpoczęcia zadania"
-                  />
-                </div>
-                <div className="flex gap-1">
-                  {quickDates.map((q) => (
-                    <button
-                      key={q.label}
-                      type="button"
-                      onClick={() => setDueDate(q.val)}
-                      className={`rounded-lg border px-2.5 py-2 text-xs font-semibold transition ${
-                        dueDate === q.val
-                          ? 'border-navy-300 bg-navy-50 text-navy-700 dark:border-navy-500/50 dark:bg-navy-500/15 dark:text-navy-300'
-                          : 'border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:text-slate-400'
-                      }`}
-                    >
-                      {q.label}
-                    </button>
-                  ))}
-                </div>
+              <div className="relative">
+                <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  ref={dueDateRef}
+                  type="date"
+                  value={dueDate}
+                  min={todayISO()}
+                  onChange={(e) => {
+                    setDueDate(e.target.value)
+                    if (dateStartError) setDateStartError('')
+                  }}
+                  className={`input pl-9 ${dateStartError ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
+                  required
+                  aria-label="Data rozpoczęcia zadania"
+                  aria-invalid={!!dateStartError}
+                  aria-describedby={dateStartError ? 'due-date-err' : undefined}
+                />
               </div>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                Data rozpoczęcia (wymagana)
-              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {quickDates.map((q) => (
+                  <button
+                    key={q.label}
+                    type="button"
+                    onClick={() => {
+                      setDueDate(q.val)
+                      if (dateStartError) setDateStartError('')
+                    }}
+                    className={`min-h-[36px] rounded-lg border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                      dueDate === q.val
+                        ? 'border-navy-300 bg-navy-50 text-navy-700 dark:border-navy-500/50 dark:bg-navy-500/15 dark:text-navy-300'
+                        : 'border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:text-slate-400'
+                    }`}
+                    aria-pressed={dueDate === q.val}
+                  >
+                    {q.label}
+                  </button>
+                ))}
+              </div>
+              {dateStartError && (
+                <span id="due-date-err" role="alert" className="flex items-center gap-1 text-xs font-medium text-rose-500">
+                  {dateStartError}
+                </span>
+              )}
             </div>
           </Field>
           <Field label="Termin zakończenia" hint="Opcjonalne">
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1 cursor-pointer" onClick={(e) => {
-  e.stopPropagation();
-  const input = dueDateEndRef.current;
-  if (input?.showPicker) {
-    input.showPicker();
-  } else {
-    input?.focus();
-  }
-}}>
-                  <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    ref={dueDateEndRef}
-                    type="date"
-                    value={dueDateEnd}
-                    onChange={(e) => setDueDateEnd(e.target.value)}
-                    className="input pl-9"
-                    placeholder="RYYY-MM-DD"
-                    aria-label="Data zakończenia zadania"
-                  />
-                </div>
-                <div className="flex gap-1">
-                  {quickDates.map((q) => (
+              <div className="relative">
+                <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  ref={dueDateEndRef}
+                  type="date"
+                  value={dueDateEnd}
+                  min={dueDate || todayISO()}
+                  onChange={(e) => {
+                    setDueDateEnd(e.target.value)
+                    if (dateEndError) setDateEndError('')
+                  }}
+                  className={`input pl-9 ${dateEndError ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
+                  aria-label="Data zakończenia zadania"
+                  aria-invalid={!!dateEndError}
+                  aria-describedby={dateEndError ? 'due-date-end-err' : undefined}
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {quickDates.map((q) => {
+                  const disabled = dueDate ? q.val < dueDate : false
+                  return (
                     <button
                       key={q.label}
                       type="button"
-                      onClick={() => setDueDateEnd(q.val)}
-                      className={`rounded-lg border px-2.5 py-2 text-xs font-semibold transition ${
+                      disabled={disabled}
+                      onClick={() => {
+                        setDueDateEnd(q.val)
+                        if (dateEndError) setDateEndError('')
+                      }}
+                      className={`min-h-[36px] rounded-lg border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
                         dueDateEnd === q.val
                           ? 'border-navy-300 bg-navy-50 text-navy-700 dark:border-navy-500/50 dark:bg-navy-500/15 dark:text-navy-300'
-                          : 'border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:text-slate-400'
+                          : disabled
+                            ? 'cursor-not-allowed border-slate-200/60 text-slate-300 dark:border-white/5 dark:text-slate-600'
+                            : 'border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:text-slate-400'
                       }`}
+                      aria-pressed={dueDateEnd === q.val}
+                      aria-disabled={disabled}
+                      title={disabled ? 'Wcześniejsza niż data rozpoczęcia' : undefined}
                     >
                       {q.label}
                     </button>
-                  ))}
-                </div>
+                  )
+                })}
                 {dueDateEnd && (
                   <button
                     type="button"
                     onClick={() => setDueDateEnd('')}
-                    className="rounded-lg border border-transparent px-2.5 py-2 text-xs font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                    className="min-h-[36px] rounded-lg border border-transparent px-3 py-1.5 text-xs font-semibold text-rose-500 hover:bg-rose-50 active:scale-95 dark:hover:bg-rose-500/10"
                   >
-                    Wyczyść koniec
+                    Wyczyść
                   </button>
                 )}
               </div>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                Data zakończenia (opcjonalnie). Musi być równa lub późniejsza niż data rozpoczęcia.
-              </p>
+              {dateEndError ? (
+                <span id="due-date-end-err" role="alert" className="flex items-center gap-1 text-xs font-medium text-rose-500">
+                  {dateEndError}
+                </span>
+              ) : (
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                  Nie może być wcześniejsza niż rozpoczęcie.
+                </p>
+              )}
             </div>
           </Field>
 
@@ -304,8 +346,8 @@ export default function TaskModal() {
               {tags.map((tag) => (
                 <span key={tag} className="chip shrink-0 bg-navy-50 text-navy-600 ring-1 ring-inset ring-navy-200/70 dark:bg-navy-500/10 dark:text-navy-300 dark:ring-navy-500/30">
                   #{tag}
-                  <button type="button" onClick={() => setTags(tags.filter((t) => t !== tag))} className="ml-0.5 -mr-0.5 rounded-full p-0.5 hover:bg-navy-500/20" aria-label={`Usuń etykietę ${tag}`}>
-                    <X className="h-2.5 w-2.5" />
+                  <button type="button" onClick={() => setTags(tags.filter((t) => t !== tag))} className="ml-0.5 -mr-0.5 rounded-full p-1 hover:bg-navy-500/20 active:scale-90" aria-label={`Usuń etykietę ${tag}`}>
+                    <X className="h-3 w-3" />
                   </button>
                 </span>
               ))}
@@ -332,17 +374,17 @@ export default function TaskModal() {
                   <button
                     type="button"
                     onClick={() => setSubtasks(subtasks.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)))}
-                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 transition ${
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition active:scale-90 ${
                       s.done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600'
                     }`}
                   >
-                    {s.done && <Check className="h-2.5 w-2.5 animate-pop" strokeWidth={3} />}
+                    {s.done && <Check className="h-3 w-3 animate-pop" strokeWidth={3} />}
                   </button>
                   <span className={`flex-1 text-sm ${s.done ? 'text-slate-400 line-through' : 'text-slate-700 dark:text-slate-200'}`}>{s.title}</span>
                   <button
                     type="button"
                     onClick={() => setSubtasks(subtasks.filter((x) => x.id !== s.id))}
-                    className="rounded-md p-1 text-slate-300 opacity-0 transition hover:text-rose-500 group-hover:opacity-100 dark:text-slate-600"
+                    className="rounded-md p-1.5 text-slate-300 opacity-0 transition hover:text-rose-500 active:scale-90 group-hover:opacity-100 dark:text-slate-600"
                     aria-label="Usuń podzadanie"
                   >
                     <X className="h-3.5 w-3.5" />

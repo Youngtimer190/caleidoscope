@@ -1,6 +1,6 @@
-import { LayoutGrid, CalendarDays, ListTodo, Archive, Moon, Sun, Sparkles, Mail } from 'lucide-react'
+import { LayoutGrid, CalendarDays, ListTodo, Archive, Sparkles, Mail } from 'lucide-react'
 import { useProject, groupByStatus } from '../store'
-import { useNav, useTheme, useEditor } from '../ui'
+import { useNav, useEditor } from '../ui'
 import { useAuth } from '../auth/AuthContext'
 import { isToday } from '../utils'
 
@@ -33,7 +33,6 @@ function Logo() {
 export default function Sidebar() {
   const { tasks } = useProject()
   const { view, setView } = useNav()
-  const { theme, toggleTheme } = useTheme()
   const { openEditor } = useEditor()
   const { user } = useAuth()
 
@@ -111,20 +110,6 @@ export default function Sidebar() {
             />
           </div>
         </div>
-
-        {/* Suwak motywu */}
-        <button
-          onClick={toggleTheme}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-500 transition hover:bg-slate-900/5 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white cursor-pointer"
-        >
-          {theme === 'dark' ? <Sun className="h-[18px] w-[18px] text-amber-400" /> : <Moon className="h-[18px] w-[18px] text-slate-400" />}
-          {theme === 'dark' ? 'Tryb jasny' : 'Tryb ciemny'}
-          <span className={`ml-auto h-6 w-11 rounded-full p-0.5 transition-colors ${theme === 'dark' ? 'bg-amber-400/30' : 'bg-slate-300'}`}>
-            <span
-              className={`block h-5 w-5 rounded-full bg-white shadow transition-transform ${theme === 'dark' ? 'translate-x-5' : 'translate-x-0'}`}
-            />
-          </span>
-        </button>
       </div>
     </aside>
   )

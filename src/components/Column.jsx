@@ -61,7 +61,7 @@ export default function Column({ droppableId, config, tasks }) {
       {(provided, snapshot) => (
         <section
           ref={columnRef}
-          className="flex w-[318px] shrink-0 flex-col rounded-2xl bg-slate-900/[.03] dark:bg-white/[.03]"
+          className="flex w-full shrink-0 flex-col rounded-2xl bg-slate-900/[.03] md:w-[318px] dark:bg-white/[.03]"
         >
           <header className="flex items-center gap-2 px-3 pb-2 pt-3">
             <span className={`h-2 w-2 rounded-full ${config.dot}`} />
@@ -69,18 +69,18 @@ export default function Column({ droppableId, config, tasks }) {
             <span className="rounded-full bg-slate-200/70 px-1.5 text-[11px] font-semibold text-slate-500 dark:bg-white/10 dark:text-slate-400">
               {count}
             </span>
-            <div className="ml-auto flex items-center gap-1.5">
+            <div className="ml-auto flex items-center gap-2">
               <button
                 onClick={handleAddStickyNote}
-                className="flex h-7 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium text-slate-500 transition hover:bg-yellow-50 hover:text-yellow-700 hover:shadow-sm dark:hover:bg-yellow-500/10 dark:hover:text-yellow-400"
+                className="flex h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium text-slate-500 transition hover:bg-yellow-50 hover:text-yellow-700 active:scale-95 dark:hover:bg-yellow-500/10 dark:hover:text-yellow-400"
                 aria-label={`Dodaj notatkę do: ${config.label}`}
               >
-                <StickyNoteIcon className="h-3.5 w-3.5" />
+                <StickyNoteIcon className="h-4 w-4" />
                 <span className="hidden sm:inline">Notatka</span>
               </button>
               <button
                 onClick={() => openEditor({ _new: true, status: droppableId })}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white hover:text-navy-600 hover:shadow-sm dark:hover:bg-white/10 dark:hover:text-navy-300"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white hover:text-navy-600 active:scale-90 dark:hover:bg-white/10 dark:hover:text-navy-300"
                 aria-label={`Dodaj zadanie do: ${config.label}`}
               >
                 <Plus className="h-4 w-4" />
@@ -91,7 +91,7 @@ export default function Column({ droppableId, config, tasks }) {
           <div
             ref={provided.innerRef}
             {...provided.droppableProps}
-            className={`min-h-[70vh] flex-1 overflow-y-auto rounded-2xl p-2 transition-colors relative ${
+            className={`min-h-[8rem] flex-1 overflow-y-auto rounded-2xl p-2 transition-colors relative md:min-h-[70vh] ${
               snapshot.isDraggingOver ? 'bg-navy-500/[.06] dark:bg-navy-500/[.1]' : ''
             }`}
           >

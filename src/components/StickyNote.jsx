@@ -100,22 +100,22 @@ function StickyNoteContent({ note, provided, snapshot }) {
       {/* VISIBLE DRAG HANDLE BAR at top - large, obvious target that doesn't interfere with content */}
       <div
         {...provided.dragHandleProps}
-        className="relative -mx-3 -mt-3 mb-2 h-6 rounded-t-xl flex items-center justify-between px-2 bg-slate-200/50 dark:bg-white/10 hover:bg-slate-200/80 dark:hover:bg-white/20 transition-colors cursor-grab active:cursor-grabbing group-hover:opacity-100 opacity-60"
+        className="relative -mx-3 -mt-3 mb-2 h-8 rounded-t-xl flex items-center justify-between px-2 bg-slate-200/50 dark:bg-white/10 hover:bg-slate-200/80 dark:hover:bg-white/20 transition-colors cursor-grab touch-none active:cursor-grabbing group-hover:opacity-100 opacity-60"
         style={{ cursor: 'grab' }}
         aria-label="Przeciągnij notatkę"
       >
         <GripVertical className="h-4 w-4 text-slate-400" />
         <div className="flex items-center gap-0.5" ref={colorPickerRef}>
-          {/* Color picker button */}
+          {/* Color picker button - always visible on mobile, hover on desktop */}
           <button
             onClick={(e) => {
               e.stopPropagation()
               setShowColorPicker(!showColorPicker)
             }}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600 dark:hover:bg-white/20 dark:hover:text-slate-300 transition opacity-0 group-hover:opacity-100"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600 active:scale-90 dark:hover:bg-white/20 dark:hover:text-slate-300 transition md:opacity-0 md:group-hover:opacity-100"
             aria-label="Zmień kolor notatki"
           >
-            <Palette className="h-3.5 w-3.5" />
+            <Palette className="h-4 w-4" />
           </button>
 
           {/* Color picker dropdown */}
@@ -126,7 +126,7 @@ function StickyNoteContent({ note, provided, snapshot }) {
                   <button
                     key={c.id}
                     onClick={() => handleColorChange(c.id)}
-                    className={`relative h-10 w-10 rounded-lg border-2 transition-all ${
+                    className={`relative h-11 w-11 rounded-lg border-2 transition-all active:scale-90 ${
                       note.color === c.id
                         ? 'border-navy-500 shadow-[0_0_0_2px_theme(colors.navy.500)] scale-105'
                         : 'border-transparent hover:border-slate-300 dark:hover:border-white/20'
@@ -147,13 +147,13 @@ function StickyNoteContent({ note, provided, snapshot }) {
             </div>
           )}
 
-          {/* Delete button - always visible on the drag handle bar */}
+          {/* Delete button - always visible on mobile, hover on desktop */}
           <button
             onClick={confirmDelete}
-            className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 transition opacity-0 group-hover:opacity-100"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 active:scale-90 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 transition md:opacity-0 md:group-hover:opacity-100"
             aria-label="Usuń notatkę"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="h-4 w-4" />
           </button>
         </div>
       </div>

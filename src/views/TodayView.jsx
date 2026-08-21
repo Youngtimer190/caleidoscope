@@ -38,7 +38,7 @@ export default function TodayView() {
   return (
     <div className="mx-auto max-w-3xl space-y-7 pb-8">
       <header>
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 capitalize dark:text-white">{fullDateLabel(today)}</h1>
+        <h1 className="text-xl font-extrabold tracking-tight text-slate-900 capitalize dark:text-white sm:text-2xl">{fullDateLabel(today)}</h1>
         <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
           {dueToday.length} zadań na dziś{overdue.length ? ` · ${overdue.length} zaległych` : ''} — skup się na jednej rzeczy 🤍
         </p>

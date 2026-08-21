@@ -43,8 +43,8 @@ function BoardViewInner() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="mb-5">
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+      <header className="mb-4">
+        <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
           {greet()} <span className="inline-block animate-pop">👋</span>
         </h1>
         <p className="mt-0.5 text-sm capitalize text-slate-500 dark:text-slate-400">{todayTitle}</p>
@@ -57,7 +57,7 @@ function BoardViewInner() {
         <div className="mt-2 mb-4 border-t border-slate-200/60 dark:border-white/10" />
 
         <DragDropContext onDragEnd={onDragEnd}>
-          <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
+          <div className="flex min-h-0 flex-1 flex-col gap-4 pb-2 md:flex-row md:overflow-x-auto md:pb-2">
             {STATUSES.map((status) => (
               <Column
                 key={status.id}

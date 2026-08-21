@@ -40,7 +40,7 @@ export default function ResetPasswordView() {
 
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-[#eef0f8] dark:bg-[#0b0e16]">
+      <div className="min-h-[100dvh] flex items-center justify-center p-4 bg-[#eef0f8] dark:bg-[#0b0e16]">
         <div className="card w-full max-w-md animate-modal-in p-6 text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/30">
             <CheckCircle2 className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
@@ -56,7 +56,7 @@ export default function ResetPasswordView() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[#eef0f8] dark:bg-[#0b0e16]">
+    <div className="min-h-[100dvh] flex items-center justify-center p-4 bg-[#eef0f8] dark:bg-[#0b0e16]">
       <div className="card w-full max-w-md animate-modal-in p-6">
         <div className="text-center mb-6">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-navy-100 dark:bg-navy-900/30">

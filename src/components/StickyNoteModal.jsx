@@ -20,7 +20,7 @@ function ColorPicker({ selectedColor, onChange }) {
               role="radio"
               aria-checked={isSelected}
               onClick={() => onChange(c.id)}
-              className={`relative aspect-square rounded-xl border-4 transition-all ${
+              className={`relative aspect-square rounded-xl border-4 transition-all active:scale-90 ${
                 isSelected
                   ? 'border-navy-500 shadow-[0_0_0_2px_theme(colors.navy.500)] scale-105'
                   : 'border-transparent hover:border-slate-300 dark:hover:border-white/20'
@@ -117,7 +117,7 @@ export default function StickyNoteModal() {
       <div
         role="dialog"
         aria-modal="true"
-        className="card relative flex max-h-[92vh] w-full max-w-md animate-modal-in flex-col overflow-hidden"
+        className="card relative flex max-h-[100dvh] w-full max-w-md animate-modal-in flex-col overflow-hidden rounded-b-none pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:max-h-[92vh] sm:rounded-2xl sm:pb-0"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200/70 px-5 py-4 dark:border-white/10">
@@ -129,7 +129,7 @@ export default function StickyNoteModal() {
               {isNew ? 'Dodaj notatkę na tablicę' : 'Wprowadź zmiany i zapisz'}
             </p>
           </div>
-          <button onClick={closeEditor} className="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white" aria-label="Zamknij">
+          <button onClick={closeEditor} className="rounded-xl p-2.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 active:scale-90 dark:hover:bg-white/10 dark:hover:text-white" aria-label="Zamknij">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -155,7 +155,7 @@ export default function StickyNoteModal() {
                 spellCheck={false}
                 aria-label="Treść notatki"
               />
-              {error && <span className="mt-1 inline-block text-xs font-medium text-rose-500">{error}</span>}
+              {error && <span role="alert" className="mt-1 inline-block text-xs font-medium text-rose-500">{error}</span>}
             </label>
           </div>
 
