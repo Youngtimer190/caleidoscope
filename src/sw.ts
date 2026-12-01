@@ -16,7 +16,10 @@ clientsClaim()
 precacheAndRoute(self.__WB_MANIFEST)
 
 // 2) SPA fallback — każde nieznane GET zwraca index.html (React Router history).
-const fallbackHandler = createHandlerBoundToURL('/')
+// UWAGA: używamy '/index.html', nie '/': createHandlerBoundToURL szuka URL w precache,
+// a w manifestzie jest wpis 'index.html' (nie root '/'), więc '/' rzuca non-precached-url
+// już przy ewaluacji skryptu SW -> cała rejestracja SW spada.
+const fallbackHandler = createHandlerBoundToURL('/index.html')
 registerRoute(new NavigationRoute(fallbackHandler, { allowlist: [/^\/$/] }))
 
 // 3) Obrazki z Supabase — Cache First (stale, niezmienne).
