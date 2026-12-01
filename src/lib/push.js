@@ -47,6 +47,18 @@ export async function isSubscribed() {
   return !!(await getStoredSubscription())
 }
 
+/**
+ * Opóźnia odrzucenie promise po czasie ms. Zapobiega „utknięciu” (np. gdy użytkownik
+ * nie odpowie na native’owy dialog ze zgodą na powiadomienia).
+ */
+function withTimeout(promise, ms, message) {
+  let timer
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms)
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
 async function saveSubscription(sub) {
   const { data: session } = await supabase.auth.getSession()
   const userId = session?.session?.user?.id
@@ -74,13 +86,23 @@ export async function subscribe() {
   // aż SW dokończy rejestrację, aby uniknąć wyścigu na pierwszej wizyte.
   if (navigator.serviceWorker) {
     try {
-      await navigator.serviceWorker.ready
+      await withTimeout(
+        navigator.serviceWorker.ready,
+        15000,
+        'Rejestracja Service Workera się nie udała. Odśwież stronę i spróbuj ponownie.',
+      )
     } catch {
       /* SW niedostępny — próbuj dalej */
     }
   }
 
-  const sub = await pm.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_PUBLIC_KEY })
+  // subscribe() wywołuje native’owy dialog ze zgodą na powiadomienia — jeśli użytkownik
+  // nie odpowie, przeglądarka go nie zamyka. Timeout + jasny komunikat zamiast utknięcia.
+  const sub = await withTimeout(
+    pm.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_PUBLIC_KEY }),
+    30000,
+    'Nie otrzymałem zgody na powiadomienia. Zaakceptuj dialog z ikoną powiadomień w przeglądarce, potem kliknij „Włącz” ponownie.',
+  )
   return saveSubscription(sub)
 }
 
