@@ -52,14 +52,9 @@ export default function PushSettingsModal({ onClose }) {
         await unsubscribe()
         setStatus('off')
       } else {
-        // await serviceWorker.ready jest już wewnątrz subscribe(), ale dla pewności:
-        if (navigator.serviceWorker) {
-          try {
-            await navigator.serviceWorker.ready
-          } catch {
-            /* ignore */
-          }
-        }
+        // Rejestracja SW + timeout są już obsłużone wewnątrz subscribe();
+        // własny „await ready” bez timeoutu mógłby zawieszyć modal na zawsze,
+        // gdyby SW się nie zarejestrował.
         await subscribe()
         setStatus('on')
       }
