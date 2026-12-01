@@ -81,7 +81,6 @@
     -webkit-touch-callout: none;
     /* body musi swobodnie scrollować na iOS, aby pasek adresu się chował */
   }
-
   /* Brak podświetlenia tap na interactive elementach.
      touch-action: manipulation wyłączone dla elementów drag (touch-none)
      aby drag&drop @hello-pangea/dnd działał poprawnie na dotyku. */
@@ -161,9 +160,5 @@
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
-  }
-
-  .task-modal-date-input {
-    @apply pl-9 pr-2;
   }
 }

@@ -14,6 +14,7 @@ import AllTasksView from './views/AllTasksView'
 import ArchiveView from './views/ArchiveView'
 import AuthScreen from './auth/AuthScreen'
 import ResetPasswordView from './views/ResetPasswordView'
+import PushPrompt from './components/PushPrompt'
 import { Loader2, LayoutGrid, CalendarDays, ListTodo, Archive, Plus } from 'lucide-react'
 
 const VIEWS = {
@@ -63,6 +64,7 @@ function AppInner() {
       {editorTask && editorTask._type !== 'sticky' && <TaskModal />}
       {editorTask && editorTask._type === 'sticky' && <StickyNoteModal />}
       <Toasts />
+      <PushPrompt />
     </div>
   )
 }

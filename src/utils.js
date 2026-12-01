@@ -120,3 +120,31 @@ export function avatarColor(seed) {
   for (let i = 0; i < String(seed).length; i++) n += String(seed).charCodeAt(i)
   return AVATAR_COLORS[n % AVATAR_COLORS.length]
 }
+
+// --- Konwer daty+godziny dla pola „datetime-local” (przypomnienia) ---
+// datetime-local zwraca „YYYY-MM-DDTHH:mm” (czas lokalny). Przechowujemy w
+// modelu ISO w UTC (reminder_at to timestamptz), aby precyzja minutowa była
+// poprawna niezależnie od strefy czasowej urządzenia.
+const pad2 = (n) => String(n).padStart(2, '0')
+
+/** ISO (UTC) z wartości datetime-local (interpretowanej jako czas lokalny) */
+export function datetimeLocalToISO(value) {
+  if (!value) return null
+  const d = new Date(value) // data+zczas → czas lokalny (spec ES2015+)
+  if (isNaN(d.getTime())) return null
+  return d.toISOString()
+}
+
+/** datetime-local „YYYY-MM-DDTHH:mm” z ISO (UTC) przeliczone na czas lokalny */
+export function isoToDatetimeLocal(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ''
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+}
+
+/** „YYYY-MM-DDTHH:MM” na dziś o godz. hour:00 (domyślny czas przypomnienia) */
+export function datetimeLocalForToday(hour = 9) {
+  const d = new Date()
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(hour)}:00`
+}

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Search, Plus, Command, LogOut, Settings, Trash2, Moon, Sun, X } from 'lucide-react'
+import { Search, Plus, Command, LogOut, Settings, Trash2, Moon, Sun, X, Bell } from 'lucide-react'
 import { useProject } from '../store'
 import { useNav, useEditor, useToast, useTheme } from '../ui'
 import { useAuth } from '../auth/AuthContext'
 import { initials, avatarColor } from '../utils'
 import DeleteAccountModal from './DeleteAccountModal'
+import PushSettingsModal from './PushSettingsModal'
 
 const META = {
   board: { title: 'Tablica zadań', sub: 'Twoja kanbanowa przestrzeń pracy' },
@@ -25,6 +26,7 @@ export default function TopBar() {
   const [showSettings, setShowSettings] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [showDeleteAccount, setShowDeleteAccount] = useState(false)
+  const [showPushSettings, setShowPushSettings] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const settingsRef = useRef(null)
 
@@ -185,6 +187,16 @@ export default function TopBar() {
                 </span>
               </button>
 
+              <button
+                onClick={() => {
+                  setShowSettings(false)
+                  setShowPushSettings(true)
+                }}
+                className="flex w-full items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 active:scale-[.98] dark:text-slate-300 dark:hover:bg-white/5"
+              >
+                <Bell className="h-[18px] w-[18px] text-slate-400" />
+                <span>Powiadomienia</span>
+              </button>
               <hr className="my-1 border-slate-200/80 dark:border-white/10" />
               <button
                 onClick={() => {
@@ -216,6 +228,9 @@ export default function TopBar() {
           isLoading={isDeleting}
         />
       </div>
+
+      {/* Modal ustawień push */}
+      {showPushSettings && <PushSettingsModal onClose={() => setShowPushSettings(false)} />}
 
       {/* Wyszukiwarka — mobile (rozwijany wiersz) */}
       {showSearch && (

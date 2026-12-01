@@ -1,8 +1,8 @@
-import { useState, useRef, flushSync } from 'react'
-import { X, Plus, Check, Calendar, Flag } from 'lucide-react'
+import { useState, useRef } from 'react'
+import { X, Plus, Check, Calendar, Flag, Bell } from 'lucide-react'
 import { useProject, STATUSES, STATUS_MAP, PRIORITIES, PRIORITY_KEYS, uid } from '../store'
 import { useEditor, useToast, useEscape } from '../ui'
-import { addDays, todayISO } from '../utils'
+import { addDays, todayISO, isoToDatetimeLocal, datetimeLocalToISO, datetimeLocalForToday } from '../utils'
 
 function Field({ label, children, hint }) {
   return (
@@ -50,6 +50,9 @@ export default function TaskModal() {
   const [priority, setPriority] = useState(editorTask.priority || 'medium')
   const [dueDate, setDueDate] = useState(editorTask.dueDate || '')
   const [dueDateEnd, setDueDateEnd] = useState(editorTask.dueDateEnd || '')
+  // Przypomnienie: datetime-local (czas lokalny). W modelu/bazie przechowane jako ISO (UTC).
+  const [reminderAt, setReminderAt] = useState(isoToDatetimeLocal(editorTask.reminderAt || ''))
+  const [reminderError, setReminderError] = useState('')
   const [tags, setTags] = useState(editorTask.tags || [])
   const [tagInput, setTagInput] = useState('')
   const [assignee, setAssignee] = useState(editorTask.assignee || '')
@@ -115,6 +118,7 @@ export default function TaskModal() {
       priority,
       dueDate,
       dueDateEnd: dueDateEnd || null,
+      reminderAt: datetimeLocalToISO(reminderAt),
       tags,
       assignee: assignee.trim() || null,
       subtasks,
@@ -133,36 +137,6 @@ export default function TaskModal() {
     deleteTask(editorTask.id)
     toast('Usunięto zadanie', 'default')
     closeEditor()
-  }
-
-  const clearEndDate = (e) => {
-    // Blokujemy propagację na wypadek, gdyby iOS/Safari próbował otworzyć picker
-    // przez touchend / mousedown na sąsiednim <input type="date">.
-    if (e && e.cancelable !== false) {
-      e.preventDefault()
-      e.stopPropagation()
-      e.stopImmediatePropagation?.()
-      if (e.nativeEvent && typeof e.nativeEvent.stopImmediatePropagation === 'function') {
-        e.nativeEvent.stopImmediatePropagation()
-      }
-    }
-    // Wymuszamy natychmiastowy update DOM (input type="date" potrafi ignorować
-    // pusty string z React state), a potem aktualizujemy kontrolowany stan.
-    const el = dueDateEndRef.current
-    if (el) {
-      const nativeSetter = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        'value'
-      )?.set
-      if (nativeSetter) {
-        nativeSetter.call(el, '')
-      } else {
-        el.value = ''
-      }
-      el.dispatchEvent(new Event('input', { bubbles: true }))
-    }
-    flushSync(() => setDueDateEnd(''))
-    if (dateEndError) setDateEndError('')
   }
 
   const quickDates = [
@@ -244,80 +218,77 @@ export default function TaskModal() {
             />
           </Field>
 
-          {/* Termin rozpoczęcia - bez Field/label wrapping, żeby klik w etykietę nie otwierał pickera */}
-          <div className="space-y-2">
-            <div className="mb-1.5 flex items-baseline justify-between">
-              <span className="text-[13px] font-semibold text-slate-600 dark:text-slate-300">Termin rozpoczęcia</span>
-              <span className="text-[11px] font-normal text-slate-400">Wymagane</span>
-            </div>
-            <div className="relative w-full sm:w-full max-w-[50%] sm:max-w-full">
-              <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                ref={dueDateRef}
-                type="date"
-                value={dueDate}
-                min={todayISO()}
-                onChange={(e) => {
-                  setDueDate(e.target.value)
-                  if (dateStartError) setDateStartError('')
-                }}
-                className={`input pl-9 ${dateStartError ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
-                required
-                aria-label="Data rozpoczęcia zadania"
-                aria-invalid={!!dateStartError}
-                aria-describedby={dateStartError ? 'due-date-err' : undefined}
-              />
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {quickDates.map((q) => (
-                <button
-                  key={q.label}
-                  type="button"
-                  onClick={() => {
-                    setDueDate(q.val)
+          <Field label="Termin rozpoczęcia" hint="Wymagane">
+            <div className="space-y-2">
+              <div className="relative">
+                <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  ref={dueDateRef}
+                  type="date"
+                  value={dueDate}
+                  min={todayISO()}
+                  onChange={(e) => {
+                    setDueDate(e.target.value)
                     if (dateStartError) setDateStartError('')
+                    // Po wyborze daty domyślnie ustaw przypomnienie na 09:00 tego dnia
+                    if (e.target.value && !reminderAt) {
+                      setReminderAt(`${e.target.value}T09:00`)
+                    }
                   }}
-                  className={`min-h-[36px] rounded-lg border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
-                    dueDate === q.val
-                      ? 'border-navy-300 bg-navy-50 text-navy-700 dark:border-navy-500/50 dark:bg-navy_500/15 dark:text-navy-300'
-                      : 'border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:text-slate-400'
-                  }`}
-                  aria-pressed={dueDate === q.val}
-                >
-                  {q.label}
-                </button>
-              ))}
+                  className={`input pl-9 ${dateStartError ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
+                  required
+                  aria-label="Data rozpoczęcia zadania"
+                  aria-invalid={!!dateStartError}
+                  aria-describedby={dateStartError ? 'due-date-err' : undefined}
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {quickDates.map((q) => (
+                  <button
+                    key={q.label}
+                    type="button"
+                    onClick={() => {
+                      setDueDate(q.val)
+                      if (dateStartError) setDateStartError('')
+                    }}
+                    className={`min-h-[36px] rounded-lg border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                      dueDate === q.val
+                        ? 'border-navy-300 bg-navy-50 text-navy-700 dark:border-navy-500/50 dark:bg-navy-500/15 dark:text-navy-300'
+                        : 'border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:text-slate-400'
+                    }`}
+                    aria-pressed={dueDate === q.val}
+                  >
+                    {q.label}
+                  </button>
+                ))}
+              </div>
+              {dateStartError && (
+                <span id="due-date-err" role="alert" className="flex items-center gap-1 text-xs font-medium text-rose-500">
+                  {dateStartError}
+                </span>
+              )}
             </div>
-            {dateStartError && (
-              <span id="due-date-err" role="alert" className="flex items-center gap-1 text-xs font-medium text-rose-500">
-                {dateStartError}
-              </span>
-            )}
-          </div>
-          {/* Termin zakończenia - bez Field/label wrapping */}
-          <div className="space-y-2">
-            <div className="mb-1.5 flex items-baseline justify-between">
-              <span className="text-[13px] font-semibold text-slate-600 dark:text-slate-300">Termin zakończenia</span>
-              <span className="text-[11px] font-normal text-slate-400">Opcjonalne</span>
-            </div>
-            <div className="relative w-full sm:w-full max-w-[50%] sm:max-w-full">
-              <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                ref={dueDateEndRef}
-                type="date"
-                value={dueDateEnd}
-                min={dueDate || todayISO()}
-                onChange={(e) => {
-                  setDueDateEnd(e.target.value)
-                  if (dateEndError) setDateEndError('')
-                }}
-                className={`input pl-9 ${dateEndError ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
-                aria-label="Data zakończenia zadania"
-                aria-invalid={!!dateEndError}
-                aria-describedby={dateEndError ? 'due-date-end-err' : undefined}
-              />
-            </div>
-              <div className="flex flex-wrap gap-1.5 items-center">
+          </Field>
+          <Field label="Termin zakończenia" hint="Opcjonalne">
+            <div className="space-y-2">
+              <div className="relative">
+                <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  ref={dueDateEndRef}
+                  type="date"
+                  value={dueDateEnd}
+                  min={dueDate || todayISO()}
+                  onChange={(e) => {
+                    setDueDateEnd(e.target.value)
+                    if (dateEndError) setDateEndError('')
+                  }}
+                  className={`input pl-9 ${dateEndError ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
+                  aria-label="Data zakończenia zadania"
+                  aria-invalid={!!dateEndError}
+                  aria-describedby={dateEndError ? 'due-date-end-err' : undefined}
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
                 {quickDates.map((q) => {
                   const disabled = dueDate ? q.val < dueDate : false
                   return (
@@ -331,7 +302,7 @@ export default function TaskModal() {
                       }}
                       className={`min-h-[36px] rounded-lg border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
                         dueDateEnd === q.val
-                          ? 'border-navy-300 bg-navy-50 text-navy-700 dark:border-navy-500/50 dark:bg-navy-500/15 dark:text-navy-303'
+                          ? 'border-navy-300 bg-navy-50 text-navy-700 dark:border-navy-500/50 dark:bg-navy-500/15 dark:text-navy-300'
                           : disabled
                             ? 'cursor-not-allowed border-slate-200/60 text-slate-300 dark:border-white/5 dark:text-slate-600'
                             : 'border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:text-slate-400'
@@ -347,11 +318,8 @@ export default function TaskModal() {
                 {dueDateEnd && (
                   <button
                     type="button"
-                    onClick={clearEndDate}
-                    onTouchStart={clearEndDate}
-                    className="min-h-[36px] rounded-lg border border-transparent px-3 py-1.5 text-xs font-semibold text-rose-500 hover:bg-rose-50 active:scale-95 dark:bg-rose-500/10 touch-manipulation select-none"
-                    title="Wyczyść datę"
-                    style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
+                    onClick={() => setDueDateEnd('')}
+                    className="min-h-[36px] rounded-lg border border-transparent px-3 py-1.5 text-xs font-semibold text-rose-500 hover:bg-rose-50 active:scale-95 dark:hover:bg-rose-500/10"
                   >
                     Wyczyść
                   </button>
@@ -367,6 +335,34 @@ export default function TaskModal() {
                 </p>
               )}
             </div>
+          </Field>
+
+          <Field label="Przypomnienie" hint="Opcjonalne — powiadomienie w telefonie">
+            <div className="space-y-2">
+              <div className="relative">
+                <Bell className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="datetime-local"
+                  value={reminderAt}
+                  min={`${todayISO()}T00:00`}
+                  onChange={(e) => {
+                    setReminderAt(e.target.value)
+                    if (reminderError) setReminderError('')
+                  }}
+                  className={`input pl-9 ${reminderError ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
+                  aria-label="Data i godzina przypomnienia zadania"
+                  aria-invalid={!!reminderError}
+                  aria-describedby={reminderError ? 'reminder-err' : undefined}
+                />
+              </div>
+              <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                Gdy nadchodzi zadanie, telefon przypomni o nim o tej porze — działa nawet z zablokowanym ekranem.
+              </p>
+              {reminderError ? (
+                <span id="reminder-err" role="alert" className="flex items-center gap-1 text-xs font-medium text-rose-500">{reminderError}</span>
+              ) : null}
+            </div>
+          </Field>
 
           <Field label="Osoba odpowiedzialna" hint="Imię i nazwisko">
             <div className="relative">

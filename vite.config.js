@@ -10,6 +10,11 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
+      // Własny Service Worker (src/sw.ts) — obsługa Web Push (push / notificationclick)
+      // zamiast domyślnego generateSW Workbox.
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       manifest: {
         name: 'CaleidoScope — Zarządzanie zadaniami',
         short_name: 'CaleidoScope',
