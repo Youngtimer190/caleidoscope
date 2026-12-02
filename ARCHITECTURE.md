@@ -228,3 +228,6 @@ Exported config used across components:
 Cutover order: deploy `task-reminder` → deploy migration → deploy client → cancel pg_cron/drop function in Dashboard → smoke-test → only then delete old `send-reminders` + native-trigger migration.
 
 Status: Milestones 2-4 complete — migration + client integration ready
+
+### iOS Push Settings Modal Fix
+- [x] **PushSettingsModal** — naprawiono przycinanie od góry: `overflow-y-auto` + `max-h-[90dvh]` + `paddingBottom` z `safe-area-inset-bottom`. Header i footer `sticky` (nie przewijają się). `requestPushPermission()` wywoływane PRZED `subscribe()` (model FitPlanner) — to wywołuje NATYWNY DIALOG iOS. `isStandalone()` check przed próbą subskrypcji.
