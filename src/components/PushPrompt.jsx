@@ -1,16 +1,33 @@
 import { useEffect, useState } from 'react'
 import { Bell, X, Square } from 'lucide-react'
-import { isPushSupported, subscribe, isSubscribed, detectPlatform } from '../lib/push'
+import {
+  isPushSupported,
+  subscribe,
+  isSubscribed,
+  detectPlatform,
+  isStandalone,
+  requestPushPermission,
+} from '../lib/push'
 import { useToast } from '../ui'
 
 /** Czy PWA jest zainstalowana (działa w trybie standalone)? Tylko iOS wymaga instalacji do push. */
 function useIsInstalled() {
-  const [installed, setInstalled] = useState(
-    typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches ?? false),
-  )
+  const [installed, setInstalled] = useState(() => {
+    if (typeof window === 'undefined') return false
+    const nav = /** @type {Navigator & { standalone?: boolean }} */ (navigator)
+    return (
+      window.matchMedia?.('(display-mode: standalone)').matches === true ||
+      nav.standalone === true
+    )
+  })
   useEffect(() => {
     const mql = window.matchMedia('(display-mode: standalone)')
-    const onChange = () => setInstalled(mql.matches)
+    const onChange = () => {
+      const nav = /** @type {Navigator & { standalone?: boolean }} */ (navigator)
+      setInstalled(
+        mql.matches === true || nav.standalone === true,
+      )
+    }
     mql.addEventListener?.('change', onChange)
     return () => mql.removeEventListener?.('change', onChange)
   }, [])
@@ -30,9 +47,11 @@ export default function PushPrompt() {
   const [show, setShow] = useState(false)
   const [loading, setLoading] = useState(false)
   const [done, setDone] = useState(false)
+  const [error, setError] = useState('')
   const { toast } = useToast()
   const installed = useIsInstalled()
   const platform = detectPlatform()
+  const iosNotInstalled = platform === 'ios' && !installed
 
   useEffect(() => {
     let cancelled = false
@@ -65,22 +84,43 @@ export default function PushPrompt() {
 
   const handleEnable = async () => {
     setLoading(true)
+    setError('')
     try {
-      const result = await subscribe()
-      console.log('[PushPrompt] subscribe result:', result)
+      // Sprawdź standalone PRZED próbą subskrypcji.
+      if (!isStandalone()) {
+        throw new Error(
+          'Powiadomienia wymagają, aby aplikacja była OTWARTA Z EKRANU GŁÓWNEGO (z ikony PWA). Otwórz ją ponownie z ikony i spróbuj.',
+        )
+      }
+
+      // Poproś o zgodę — to wywołuje NATYWNY DIALOG iOS.
+      const perm = await requestPushPermission()
+      console.log('[PushPrompt] requestPushPermission:', perm)
+
+      if (perm === 'denied') {
+        throw new Error('Odmówiono dostępu do powiadomień w ustawieniach iPhone\'a.')
+      }
+
+      // Zapisz subskrypcję.
+      await subscribe()
+      console.log('[PushPrompt] subscribe OK')
       setDone(true)
       setShow(false)
+      toast?.('Powiadomienia włączone ✅', 'success')
     } catch (err) {
-      console.error('[PushPrompt] subscribe error:', err.message)
-      toast?.(err?.message ?? 'Nie udało się włączyć powiadomień', 'error')
+      const msg = err?.message ?? 'Nie udało się włączyć powiadomień'
+      setError(msg)
+      console.error('[PushPrompt] error:', msg)
+      toast?.(msg, 'error')
       setLoading(false)
     }
   }
 
-  const iosNotInstalled = platform === 'ios' && !installed
-
   return (
-    <div className="fixed inset-x-4 z-40 sm:bottom-8 sm:max-w-md sm:mx-auto" style={{ bottom: 'max(2.5rem, env(safe-area-inset-bottom))' }}>
+    <div
+      className="fixed inset-x-4 z-40 sm:bottom-8 sm:max-w-md sm:mx-auto"
+      style={{ bottom: 'max(3.5rem, env(safe-area-inset-bottom))' }}
+    >
       <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur dark:border-white/10 dark:bg-slate-900/95">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy-600 dark:bg-navy-500/15 dark:text-navy-300">
           {iosNotInstalled ? <Square className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
@@ -89,13 +129,16 @@ export default function PushPrompt() {
           <p className="text-sm font-semibold text-slate-900 dark:text-white">Powiadomienia o terminach</p>
           {iosNotInstalled ? (
             <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
-              Aby włączyć powiadomienia, dodaj aplikację do ekranu głównego: dotknij przycisku „Udostępnij”
-              w przeglądarce, potem „Dodaj do ekranu głównego”.
+              Aby włączyć powiadomienia, dodaj aplikację do ekranu głównego: dotknij przycisku „Udostępnij"
+              w przeglądarce, potem „Dodaj do ekranu głównego".
             </p>
           ) : (
             <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
               Otrzymaj powiadomienie w telefonie, gdy nadchodzi zadanie. Działa nawet z zablokowanym ekranem.
             </p>
+          )}
+          {error && (
+            <p className="mt-2 text-xs font-medium text-rose-600 dark:text-rose-400">{error}</p>
           )}
         </div>
         <div className="flex shrink-0 flex-col gap-1 sm:flex-row sm:items-center">

@@ -15,9 +15,7 @@ import { supabase } from './supabase'
 
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY
 
-/** Najdłuższy czas, na który planujemy powiadomienie (16 min).
- *  Edge Function ma limit ściany ~150 s — długie przerwy obsługiwane
- *  przez łańcuch wywołań (hop), ale klient nie planuje dalej niż 16 min. */
+/** Najdłuższy czas, na który planujemy powiadomienie (16 min). */
 export const MAX_PUSH_DELAY_MS = 16 * 60_000
 
 /** 'ios' | 'android' | 'web' */
@@ -32,6 +30,16 @@ export function detectPlatform() {
 
 export async function isPushSupported() {
   return !!(navigator.pushManager && 'subscribe' in navigator.pushManager)
+}
+
+/** Czy aplikacja działa w trybie standalone (PWA z ikony)? */
+export function isStandalone() {
+  if (typeof window === 'undefined') return false
+  const nav = /** @type {Navigator & { standalone?: boolean }} */ (navigator)
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches === true ||
+    nav.standalone === true
+  )
 }
 
 /** Aktywna subskrypcja w przeglądarce (null jeśli brak) */
@@ -78,6 +86,31 @@ async function saveSubscription(sub) {
   return json
 }
 
+/**
+ * Prosi o zgodę na powiadomienia — wywołuje NATYWNY DIALOG iOS.
+ *
+ * Kluczowe: na iOS Safari ta funkcja MUSI zostać wywołana:
+ * 1. Z gestu użytkownika (kliknięcie przycisku)
+ * 2. Gdy aplikacja działa w trybie standalone (z ikony)
+ *
+ * FitPlanner model — oddzielna funkcja, wywoływana PRZED pm.subscribe().
+ */
+export async function requestPushPermission() {
+  if (typeof Notification === 'undefined') return 'unsupported'
+  if (Notification.permission === 'granted') return 'granted'
+  if (Notification.permission === 'denied') return 'denied'
+
+  // Na iOS Safari dialog pojawi się TYLKO gdy aplikacja jest standalone.
+  // Jeśli nie standalone — zwracamy 'unsupported' i informujemy użytkownika.
+  if (!isStandalone()) return 'unsupported'
+
+  try {
+    return await Notification.requestPermission()
+  } catch {
+    return 'denied'
+  }
+}
+
 export async function subscribe() {
   const pm = navigator.pushManager
   const dbg = (...a) => console.log('[push] ...', ...a)
@@ -103,15 +136,22 @@ export async function subscribe() {
     }
   }
 
-  // iOS Safari wymaga jawnego zapytania o zgodę — bez tego dialog nie pokaże.
-  // Wywołujemy to przed pm.subscribe() — to wywołuje natywny komunikat iOS.
-  if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
-    try {
-      await Notification.requestPermission()
-      dbg('Notification.requestPermission OK')
-    } catch {
-      dbg('Notification.requestPermission failed — kontynuuję pm.subscribe()')
-    }
+  /* ── KLUCZOWE: proś o zgodę PRZED pm.subscribe() ──────────────────────
+     Na iOS Safari natywny dialog pojawi się TYLKO gdy:
+     1. Aplikacja jest standalone (otwarta z ikony)
+     2. Wywołanie jest z gestu użytkownika (tu: z kliknięcia przycisku)
+     
+     FitPlanner model — requestPushPermission() osobno, przed pm.subscribe(). */
+  const permResult = await requestPushPermission()
+  dbg('requestPushPermission result:', permResult)
+
+  if (permResult === 'unsupported') {
+    throw new Error(
+      'Powiadomienia wymagają, aby aplikacja była OTWARTA Z EKRANU GŁÓWNEGO (z ikony PWA). Otwórz ją ponownie z ikony i spróbuj.',
+    )
+  }
+  if (permResult === 'denied') {
+    throw new Error('Odmówiono dostępu do powiadomień w ustawieniach iPhone\'a.')
   }
 
   dbg('wywołuję pm.subscribe() — powinien pojawi się dialog zgody')
