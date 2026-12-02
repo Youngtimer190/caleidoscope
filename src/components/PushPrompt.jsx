@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Bell, X, Square } from 'lucide-react'
 import { isPushSupported, subscribe, isSubscribed, detectPlatform } from '../lib/push'
+import { useToast } from '../ui'
 
 /** Czy PWA jest zainstalowana (działa w trybie standalone)? Tylko iOS wymaga instalacji do push. */
 function useIsInstalled() {
@@ -29,6 +30,7 @@ export default function PushPrompt() {
   const [show, setShow] = useState(false)
   const [loading, setLoading] = useState(false)
   const [done, setDone] = useState(false)
+  const { toast } = useToast()
   const installed = useIsInstalled()
   const platform = detectPlatform()
 
@@ -64,11 +66,13 @@ export default function PushPrompt() {
   const handleEnable = async () => {
     setLoading(true)
     try {
-      await subscribe()
+      const result = await subscribe()
+      console.log('[PushPrompt] subscribe result:', result)
       setDone(true)
       setShow(false)
-    } catch {
-      // Błąd (np. odmowa zgody) — użytkownik może spróbować ponownie później
+    } catch (err) {
+      console.error('[PushPrompt] subscribe error:', err.message)
+      toast?.(err?.message ?? 'Nie udało się włączyć powiadomień', 'error')
       setLoading(false)
     }
   }
@@ -76,7 +80,7 @@ export default function PushPrompt() {
   const iosNotInstalled = platform === 'ios' && !installed
 
   return (
-    <div className="fixed inset-x-4 z-40 sm:bottom-6 sm:max-w-md sm:mx-auto" style={{ bottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+    <div className="fixed inset-x-4 z-40 sm:bottom-8 sm:max-w-md sm:mx-auto" style={{ bottom: 'max(2.5rem, env(safe-area-inset-bottom))' }}>
       <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur dark:border-white/10 dark:bg-slate-900/95">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy-600 dark:bg-navy-500/15 dark:text-navy-300">
           {iosNotInstalled ? <Square className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
