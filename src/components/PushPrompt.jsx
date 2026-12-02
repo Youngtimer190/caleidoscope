@@ -76,7 +76,7 @@ export default function PushPrompt() {
   const iosNotInstalled = platform === 'ios' && !installed
 
   return (
-    <div className="fixed inset-x-4 bottom-4 z-40 sm:bottom-6 sm:max-w-md sm:mx-auto">
+    <div className="fixed inset-x-4 z-40 sm:bottom-6 sm:max-w-md sm:mx-auto" style={{ bottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
       <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur dark:border-white/10 dark:bg-slate-900/95">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy-600 dark:bg-navy-500/15 dark:text-navy-300">
           {iosNotInstalled ? <Square className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
@@ -100,7 +100,7 @@ export default function PushPrompt() {
             disabled={loading}
             className="rounded-lg bg-navy-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-navy-700 active:scale-95 disabled:opacity-50"
           >
-            {loading ? 'Ładowanie…' : 'Włącz'}
+            {loading ? 'Ładowanie…' : iosNotInstalled ? 'Włącz (wymaga instalacji)' : 'Włącz'}
           </button>
           <button
             onClick={() => setShow(false)}
