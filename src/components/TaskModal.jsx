@@ -2,7 +2,8 @@ import { useState, useRef } from 'react'
 import { X, Plus, Check, Calendar, Flag, Bell } from 'lucide-react'
 import { useProject, STATUSES, STATUS_MAP, PRIORITIES, PRIORITY_KEYS, uid } from '../store'
 import { useEditor, useToast, useEscape } from '../ui'
-import { addDays, todayISO, isoToDatetimeLocal, datetimeLocalToISO, datetimeLocalForToday } from '../utils'
+import { addDays, todayISO, isoToDatetimeLocal, datetimeLocalToISO } from '../utils'
+import { scheduleReminder, cancelReminder, registerSubscription, PUSH_RESULT } from '../lib/push'
 
 function Field({ label, children, hint }) {
   return (
@@ -61,6 +62,8 @@ export default function TaskModal() {
   const [titleError, setTitleError] = useState('')
   const [dateStartError, setDateStartError] = useState('')
   const [dateEndError, setDateEndError] = useState('')
+  // Harmonogram push — śledzony lokalnie, nie zapisywany w bazie.
+  const [scheduleId, setScheduleId] = useState(editorTask._scheduleId ?? null)
   const titleRef = useRef(null)
   const dueDateRef = useRef(null)
   const dueDateEndRef = useRef(null)
@@ -77,6 +80,30 @@ export default function TaskModal() {
     const t = subInput.trim()
     if (t) setSubtasks([...subtasks, { id: uid('s'), title: t, done: false }])
     setSubInput('')
+  }
+
+  /** Zaplanuj powiadomienie push — best-effort, nie blokuje zapisu. */
+  async function schedulePushReminder() {
+    const reminderISO = datetimeLocalToISO(reminderAt)
+    const endsAt = reminderISO ? new Date(reminderISO).getTime() : null
+    if (!endsAt || endsAt <= Date.now()) return
+
+    // Odśwież subskrypcję (timeout 3 s — nie blokuj zapisu)
+    registerSubscription(3000).catch(() => {})
+
+    // Zaplanuj powiadomienie
+    const result = await scheduleReminder(endsAt)
+    if (result.ok) {
+      setScheduleId(result.id)
+      // Zapisz _scheduleId w obiekcie zadania — żeby list view mógł anulować.
+      const taskWithSchedule = { ...editorTask, _scheduleId: result.id }
+      if (!isNew) {
+        updateTask(taskWithSchedule)
+      }
+      toast('Przypomnienie zaplanowane 🔔', 'success')
+    } else if (result.powod !== PUSH_RESULT.tooLate) {
+      toast('Nie udało się zaplanować powiadomienia', 'default')
+    }
   }
 
   const save = () => {
@@ -130,10 +157,27 @@ export default function TaskModal() {
       updateTask({ ...editorTask, ...payload })
       toast('Zapisano zmiany', 'success')
     }
+
+    // Anuluj stary harmonogram (jeśli istnieje) — nowy zastąpi poprzedni.
+    if (scheduleId) {
+      cancelReminder(scheduleId, 'zastapienie')
+      setScheduleId(null)
+    }
+
+    // Zaplanuj nowy, jeśli reminderAt jest ustawiony.
+    if (reminderAt) {
+      schedulePushReminder()
+    }
+
     closeEditor()
   }
 
-  const remove = () => {
+  const remove = async () => {
+    // Anuluj harmonogram push przed usunięciem zadania.
+    if (scheduleId) {
+      cancelReminder(scheduleId, 'zakonczona')
+      setScheduleId(null)
+    }
     deleteTask(editorTask.id)
     toast('Usunięto zadanie', 'default')
     closeEditor()

@@ -24,6 +24,13 @@ Key env vars (`.env`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
 (`VITE_SUPABASE_SERVICE_ROLE` is referenced by the delete-account Edge Function).
 Build script: `vite build`. No TypeScript type-check step in build.
 
+Edge Function secrets are deployed via `supabase secrets set --env-file <file>`
+(`--yes` to confirm in agent mode) and read from `Deno.env`, NOT from `.env`.
+Names: `SUPABASE_URL` (wbudowane, nie trzeba ustawiać), `SERVICE_ROLE_KEY`,
+`ANON_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
+Uwaga: nazwy sekretów NIE mogą zaczyna się od `SUPABASE_` (zastrzeżone prefix) —
+stąd `SERVICE_ROLE_KEY` / `ANON_KEY` zamiast `SUPABASE_SERVICE_ROLE_KEY`.
+
 ## 2) File-by-File Purpose & Connections
 
 ### Entry & App shell
@@ -154,23 +161,34 @@ Exported config used across components:
   `completed_at` sync on status change, `updated_at` on sticky update.
 - **`supabase/functions/delete-account/index.ts`** — Edge Function that removes the
   user from auth (called by `AuthContext.deleteAccount`).
-- **`supabase/functions/send-reminders/index.ts`** — Edge Function (dostęp
-  **anonymous**, `--no-verify-jwt`, bo baza woła ją po HTTP bez tokena). Odbiera
-  `{ title, body, subscriptions: [ PushSubscription ] }`, konfiguruje VAPID z
-  `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` (Edge secrets) i wysyła pushę przez
-  `web-push` (`esm.sh/web-push@4.0.0`, API 5.x: `setVapidDetails` +
-  `sendNotification`). Błędne subskrypcje (410/404/network) łapie i zwraca
-  `sent`/`failed`. URL w migracji:
-  `https://pcawveickeunombtjikm.supabase.co/functions/v1/send-reminders`.
+- **`supabase/functions/task-reminder/index.ts`** — Edge Function, **jedyny
+  harmonogramista** (model FitPlanner). Akcje: `subscribe` (upsert
+  push_subscriptions), `schedule` (insert push_schedules → 202 +
+  `EdgeRuntime.waitUntil(waitAndSend(...))`), `cancel` (flaga `cancelled` z powodem
+  w logach), `resume` (wewnętrzne ogniwo łańcucha, **tylko service_role**, 401
+  dla każdego innego tokena), `status`. Długa przerwa = łańcuch: śpi `MAX_SLEEP_MS`
+  (90 s), sprawdza `cancelled`, hop do siebie z `action:'resume'`. Push przez
+  `esm.sh/web-push@4.0.0` (npm: spada w Deno). `sent_at` tylko gdy `sent > 0`.
+  Autoryzacja: `resolveUser()` przez anon key (JWT użytkownika), `resume` przez
+  service_role. Brak pg_cron / triggera / `net.http_post`.
+- **`supabase/functions/send-reminders/index.ts`** — STARA funkcja (native
+  pipeline). Trzyma do zielonych testów cutover (krok 7.6), potem usunąć.
 - **`supabase/migrations/20250101000000_push_reminders.sql`** — `tasks.reminder_at` /
   `reminder_sent_at`, tabela `public.push_subscriptions` (RLS owner-access),
-  indeks `tasks_reminder_idx`.
+  indeks `tasks_reminder_idx`. (`push_subscriptions` dostaje dodatkowo kolumny
+  `endpoint` + `last_used_at` i trigger wypełniający `endpoint` z `subscription`
+  w migracji `20250101000200`.)
 - **`supabase/migrations/20250101000100_push_reminders_trigger.sql`** — funkcja
   `public.run_reminders()` (SECURITY DEFINER, woła `net.http_post` do Edge
   `send-reminders`) + harmonogram `cron.schedule('task-reminders','* * * * *')`.
   **Trigger natywny:** `pg_cron` → `run_reminders()` → `net.http_post` → Edge
   → `web-push`. `pg_net` + `pg_cron` włączone w Dashboard → Extensions; wykonanie
   `pg_cron` zweryfikowane empirycznie (job odświeża dane co minutę).
+- **`supabase/migrations/20250101000200_push_schedules.sql`** — tabela
+  `public.push_schedules` (RLS owner-access, indeks na `ends_at where cancelled =
+  false`), kolumny `endpoint`/`last_used_at` + trigger `push_sub_endpoint_fill`
+  w `push_subscriptions`, oraz cutover: `cron.cancel('task-reminders')` +
+  `drop function public.run_reminders()` (stary pipeline wyłączony).
 
 ### Config & misc
 - **`vercel.json`**, **`.env`**, **`.gitignore`**, **`README.md`** — deployment,
@@ -196,8 +214,17 @@ Exported config used across components:
 
 ## ROADMAP & PROGRESS
 
-- [x] **Push notifications — backend DB**: kolumny `reminder_at`/`reminder_sent_at` w `public.tasks`, tabela `public.push_subscriptions` (RLS owner-access), funkcja `public.run_reminders()` (SECURITY DEFINER) + harmonogram `pg_cron` (`task-reminders`, co minutę). **Trigger: natywny `pg_cron` → `run_reminders()` → `net.http_post` → Edge Function `send-reminders`** (`pg_net` + `pg_cron` potwierdzone jako działające; wykonanie `pg_cron` zweryfikowane empirycznie).
-- [x] **Push notifications — Edge Function**: funkcja `send-reminders` (`web-push` + klucze VAPID jako Edge secret, klucz serwisowy z env, odczyt wszystkich subskrypcji przez service_role), deploymnt; trigger = natywny `pg_cron` → `run_reminders()` (Milestone 1). `web-push` w runtime Deno wymaga `esm.sh/web-push@4.0.0` (API 5.x: `setVapidDetails(subj,pub,priv)` + `sendNotification(sub,payload)`); `npm:web-push` spada w runtime (BOOT_ERROR).
+- [x] **Push notifications — backend DB**: kolumny `reminder_at`/`reminder_sent_at` w `public.tasks`, tabela `public.push_subscriptions` (RLS owner-access). **Trigger: natywny `pg_cron` → `run_reminders()` → `net.http_post` → Edge Function `send-reminders`** (`pg_net` + `pg_cron` potwierdzone jako działające; wykonanie `pg_cron` zweryfikowane empirycznie).
+- [x] **Push notifications — Edge Function**: funkcja `send-reminders` (`web-push` + klucze VAPID jako Edge secret, odczyt wszystkich subskrypcji przez service_role). `web-push` w runtime Deno wymaga `esm.sh/web-push@4.0.0` (API 5.x: `setVapidDetails(subj,pub,priv)` + `sendNotification(sub,payload)`); `npm:web-push` spada w runtime (BOOT_ERROR).
 - [x] **Push notifications — frontend**: subskrypcja push (`src/lib/push.js` — `subscribe()`/`unsubscribe()` + zapis w `push_subscriptions`), Service Worker (`src/sw.ts` — `push` + `notificationclick`, precache + SPA fallback; `injectManifest` → `srcDir: 'src'`, `filename: 'sw.ts'`), pole `datetime-local` „Przypomnienie” w `TaskModal.jsx` (auto-set 09:00 po wyborze daty), mapper `toTask`/`toRow`, komponent `PushPrompt.jsx` (snackbar zachęcający), `VITE_VAPID_PUBLIC_KEY` w `.env`.
 
-Status: All milestones complete
+### Migration to server-sent scheduler (FitPlanner model)
+
+- [x] **1. Edge Function `task-reminder`** — rewrite: actions `subscribe`/`schedule`/`cancel`/`resume`/`status`, `EdgeRuntime.waitUntil` + `MAX_SLEEP_MS`/`SEND_GRACE_MS` hop chain, `resume` only via service_role, `sent_at` only when `sent > 0`. `web-push` via `esm.sh/web-push@4.0.0`. **ZDEPLOYOWANE** (`supabase functions deploy task-reminder --yes`) + sekrety ustawione (`SERVICE_ROLE_KEY`, `ANON_KEY`, `VAPID_*`). Do przetestowania.
+- [x] **2. DB migration `20250101000200`** — table `public.push_schedules` (RLS + index on `ends_at where cancelled=false`), `endpoint`/`last_used_at` + trigger on `push_subscriptions`, cutover (`run_reminders` dropped ✅, cron job still registered but harmless — `run_reminders` is gone so it errors silently).
+- [x] **3. Client `src/lib/push.js`** — `scheduleReminder()` / `cancelReminder()`, subscription-refresh-before-schedule with timeout, `MAX_PUSH_DELAY_MS` guard.
+- [x] **4. TaskModal wiring** — schedule on save (with `registerSubscription` + `scheduleReminder`), cancel on edit/delete/archive/complete (via `cancelReminder`), `_scheduleId` stored in task object for list-view cancellation.
+
+Cutover order: deploy `task-reminder` → deploy migration → deploy client → cancel pg_cron/drop function in Dashboard → smoke-test → only then delete old `send-reminders` + native-trigger migration.
+
+Status: Milestones 2-4 complete — migration + client integration ready

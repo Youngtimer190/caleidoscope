@@ -1,20 +1,26 @@
 // ============================================================
-// push.js — subskrypcja Web Push (PushManager) + zapis w bazie.
+// push.js — subskrypcja Web Push + planowanie przypomnień.
 //
-// - subscribe()   : zasubscribuje do pushManager i zapisuje obiekt
-//                   PushSubscription w public.push_subscriptions.
-// - unsubscribe() : usuwa subskrypcję z bazy i z przeglądarce.
-// - isSubscribed() : czy użytkownik ma zapisaną subskrypcję.
+// Model FitPlanner — brak pg_cron / triggera / net.http_post.
+// Scheduling żyje w jednej funkcji: `task-reminder`.
 //
-// Klucz VAPID (publiczny, bezpieczny do udostępnienia) jest ten sam,
-// którego używa Edge Function send-reminders do sygnatury pushi.
+// - subscribe()       : zasubscribuje do PushManager i zapisuje w bazie
+// - unsubscribe()     : usuwa subskrypcję z bazy i z przeglądarki
+// - scheduleReminder() : planuje powiadomienie (Edge Function → waitUntil)
+// - cancelReminder()   : anuluje zaplanowane powiadomienie
+// - registerSubscription(): odświeża subskrypcję przed każdym schedule
 // ============================================================
 
 import { supabase } from './supabase'
 
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY
 
-/** 'ios' | 'android' | 'web' — przydatne do statystyk / specyficznego UX */
+/** Najdłuższy czas, na który planujemy powiadomienie (16 min).
+ *  Edge Function ma limit ściany ~150 s — długie przerwy obsługiwane
+ *  przez łańcuch wywołań (hop), ale klient nie planuje dalej niż 16 min. */
+export const MAX_PUSH_DELAY_MS = 16 * 60_000
+
+/** 'ios' | 'android' | 'web' */
 export function detectPlatform() {
   const ua = navigator.userAgent
   if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
@@ -48,8 +54,7 @@ export async function isSubscribed() {
 }
 
 /**
- * Opóźnia odrzucenie promise po czasie ms. Zapobiega „utknięciu” (np. gdy użytkownik
- * nie odpowie na native’owy dialog ze zgodą na powiadomienia).
+ * Opóźnia odrzucenie promise po czasie ms. Zapobiega „utknięciu".
  */
 function withTimeout(promise, ms, message) {
   let timer
@@ -84,9 +89,6 @@ export async function subscribe() {
   dbg('getSubscription:', existing ? 'już jest sub (id=' + existing.subscriptionId.slice(0, 8) + ')' : 'brak')
   if (existing) return saveSubscription(existing)
 
-  // pushManager.subscribe() wymaga zarejestrowanego SW z nasłuchiwaczem „push”.
-  // Rejestracja (registerType: 'autoUpdate') jest asynchroniczna — poczekaj,
-  // aż SW dokończy rejestrację, aby uniknąć wyścigu na pierwszej wizyte.
   if (navigator.serviceWorker) {
     dbg('SW controller:', navigator.serviceWorker.controller ? 'kontroluje' : 'bez kontrolera', 'ready...')
     try {
@@ -101,13 +103,11 @@ export async function subscribe() {
     }
   }
 
-  // subscribe() wywołuje native’owy dialog ze zgodą na powiadomienia — jeśli użytkownik
-  // nie odpowie, przeglądarka go nie zamyka. Timeout + jasny komunikat zamiast utknięcia.
   dbg('wywołuję pm.subscribe() — powinien pojawi się dialog zgody')
   const sub = await withTimeout(
     pm.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_PUBLIC_KEY }),
     30000,
-    'Nie otrzymałem zgody na powiadomienia. Zaakceptuj dialog z ikoną powiadomień w przeglądarce, potem kliknij „Włącz” ponownie.',
+    'Nie otrzymałem zgody na powiadomienia. Zaakceptuj dialog z ikoną powiadomień w przeglądarce, potem kliknij „Włącz" ponownie.',
   )
   dbg('subscribe OK, subscriptionId:', sub.subscriptionId.slice(0, 8))
   return saveSubscription(sub)
@@ -126,5 +126,107 @@ export async function unsubscribe() {
   if (stored) {
     const { error } = await supabase.from('push_subscriptions').delete().eq('id', stored.id)
     if (error) throw error
+  }
+}
+
+/* ── Planowanie i anulowanie przypomnień ─────────────────────────────────── */
+
+/**
+ * Odświeża subskrypcję push w bazie (upsert po endpoint).
+ *
+ * Wywołujemy to **przed każdym planowaniem**, bo subskrypcja może wygasnąć
+ * (przeinstalowanie PWA, wyczyszczenie danych, wygasanie tokenów APNs/FCM).
+ * Timeout chroni przed utknięciem planowania.
+ */
+export async function registerSubscription(timeoutMs = 3000) {
+  const wynik = await withTimeout(
+    (async () => {
+      const sub = await getActiveSubscription()
+      if (!sub) return false
+
+      const json = sub.toJSON()
+      if (!json.endpoint || !json.keys?.auth || !json.keys?.p256dh) return false
+
+      const { error } = await supabase.functions.invoke('task-reminder', {
+        body: {
+          action: 'subscribe',
+          subscription: {
+            endpoint: json.endpoint,
+            keys: { auth: json.keys.auth, p256dh: json.keys.p256dh },
+          },
+          platform: detectPlatform(),
+        },
+      })
+
+      return !error
+    })(),
+    timeoutMs,
+  )
+
+  return wynik === true
+}
+
+/** Wynik planowania powiadomienia */
+export const PUSH_RESULT = /** @type {const} */ ({
+  ok: 'ok',
+  noSub: 'brak-subskrypcji',
+  serverError: 'blad-serwera',
+  invalidTime: 'nieprawidlowy-czas',
+  tooLate: 'zbyt-pozno',
+})
+export const PUSH_RESULT_KEYS = Object.values(PUSH_RESULT)
+
+/**
+ * Planuje powiadomienie systemowe na czas `endsAt`.
+ *
+ * @param {number} endsAt - timestamp (ms) gdy powiadomienie ma zostać wysłane
+ * @returns {Promise<{ ok: boolean; id?: string; powod?: string }>}
+ */
+export async function scheduleReminder(endsAt) {
+  if (!endsAt || typeof endsAt !== 'number') {
+    return { ok: false, powod: PUSH_RESULT.invalidTime }
+  }
+
+  const delay = endsAt - Date.now()
+  if (delay <= 0) return { ok: false, powod: PUSH_RESULT.tooLate }
+  if (delay > MAX_PUSH_DELAY_MS) return { ok: false, powod: PUSH_RESULT.tooLate }
+
+  try {
+    const { data, error } = await supabase.functions.invoke('task-reminder', {
+      body: {
+        action: 'schedule',
+        endsAt,
+        title: 'CaleidoScope',
+        body: 'Nadszedł czas na zadanie!',
+      },
+    })
+
+    if (error) return { ok: false, powod: PUSH_RESULT.serverError }
+
+    const id = data?.id
+    if (typeof id !== 'string') return { ok: false, powod: PUSH_RESULT.serverError }
+
+    return { ok: true, id }
+  } catch {
+    return { ok: false, powod: PUSH_RESULT.serverError }
+  }
+}
+
+/**
+ * Anuluje zaplanowane powiadomienie.
+ *
+ * @param {string} id - identyfikator harmonogramu z `scheduleReminder`
+ * @param {string} [powod='uzytkownik'] - powód: uzytkownik | zakonczona | zastapienie | nieaktualny
+ */
+export async function cancelReminder(id, powod = 'uzytkownik') {
+  if (!id || typeof id !== 'string') return
+
+  try {
+    await supabase.functions.invoke('task-reminder', {
+      body: { action: 'cancel', id, powod },
+    })
+  } catch {
+    /* anulowanie best-effort — jeśli się nie uda, powiadomienie i tak dotrze,
+       ale to tylko dokładność, nie awaria */
   }
 }

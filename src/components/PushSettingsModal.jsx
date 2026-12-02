@@ -90,7 +90,7 @@ export default function PushSettingsModal({ onClose }) {
             </div>
             <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
               {iosNotInstalled
-                ? 'Aby włączyć powiadomienia, dodaj aplikację do ekranu głównego: dotknij przycisku „Udostępnij” w przeglądarce, potem „Dodaj do ekranu głównego”, potem wróć tutaj.'
+                ? 'Push na iOS działa tylko gdy aplikacja jest OTWARTA Z EKANU GŁÓWNEGO (z ikony), a nie z karty Safari. Otwórz ją z ekranu głównego, potem wróć tutaj i kliknij „Włącz”.'
                 : 'Gdy nadchodzi zadanie, telefon przypomni o nim o ustalonej porze — działa nawet z zablokowanym ekranem.'}
             </p>
           </div>

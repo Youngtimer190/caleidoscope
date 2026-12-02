@@ -6,6 +6,7 @@ import { initials, avatarColor } from '../utils'
 import { useEditor, useToast } from '../ui'
 import { DueChip, PriorityChip } from './chips'
 import ConfirmDeleteModal from './ConfirmDeleteModal'
+import { cancelReminder, PUSH_RESULT } from '../lib/push'
 
 export default function TaskCard({ task, index }) {
   const { setStatus, deleteTask, archiveTask } = useProject()
@@ -17,8 +18,12 @@ export default function TaskCard({ task, index }) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [showArchiveConfirm, setShowArchiveConfirm] = useState(false)
 
-  const complete = (e) => {
+  const complete = async (e) => {
     e.stopPropagation()
+    // Anuluj harmonogram push jeśli istnieje.
+    if (task._scheduleId && !done) {
+      cancelReminder(task._scheduleId, 'zakonczona')
+    }
     setStatus(task.id, done ? 'todo' : 'done')
     if (!done) toast('Zadanie ukończone �����', 'success')
   }
@@ -28,7 +33,11 @@ export default function TaskCard({ task, index }) {
     setShowDeleteConfirm(true)
   }
 
-  const handleDeleteConfirm = () => {
+  const handleDeleteConfirm = async () => {
+    // Anuluj harmonogram push jeśli istnieje.
+    if (task._scheduleId) {
+      cancelReminder(task._scheduleId, 'zakonczona')
+    }
     deleteTask(task.id)
     toast('Usunięto zadanie', 'default')
     setShowDeleteConfirm(false)
@@ -43,7 +52,11 @@ export default function TaskCard({ task, index }) {
     setShowArchiveConfirm(true)
   }
 
-  const handleArchiveConfirm = () => {
+  const handleArchiveConfirm = async () => {
+    // Anuluj harmonogram push jeśli istnieje.
+    if (task._scheduleId) {
+      cancelReminder(task._scheduleId, 'zakonczona')
+    }
     archiveTask(task.id, true)
     toast('Zadanie archiwizowane', 'success')
     setShowArchiveConfirm(false)
