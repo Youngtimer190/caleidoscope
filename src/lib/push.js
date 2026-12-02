@@ -103,6 +103,17 @@ export async function subscribe() {
     }
   }
 
+  // iOS Safari wymaga jawnego zapytania o zgodę — bez tego dialog nie pokaże.
+  // Wywołujemy to przed pm.subscribe() — to wywołuje natywny komunikat iOS.
+  if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+    try {
+      await Notification.requestPermission()
+      dbg('Notification.requestPermission OK')
+    } catch {
+      dbg('Notification.requestPermission failed — kontynuuję pm.subscribe()')
+    }
+  }
+
   dbg('wywołuję pm.subscribe() — powinien pojawi się dialog zgody')
   const sub = await withTimeout(
     pm.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_PUBLIC_KEY }),
