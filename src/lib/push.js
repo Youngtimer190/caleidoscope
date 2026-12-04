@@ -1,14 +1,19 @@
 // ============================================================
 // push.js — subskrypcja Web Push + planowanie przypomnień.
 //
-// Model FitPlanner — brak pg_cron / triggera / net.http_post.
-// Scheduling żyje w jednej funkcji: `task-reminder`.
+// Scheduling: klient zapisuje harmonogram przez Edge Function
+// `task-reminder` (action: 'schedule'), a wysyłką zajmuje się
+// dispatcher w bazie (pg_cron -> dispatch_due_push_schedules ->
+// Edge Function `send-reminders`). Dzięki temu przypomnienie
+// dotrze nawet gdy aplikacja jest zamknięta, a klient nie musi
+// trzymać długiego łańcucha wywołań.
 //
-// - subscribe()       : zasubscribuje do PushManager i zapisuje w bazie
-// - unsubscribe()     : usuwa subskrypcję z bazy i z przeglądarki
-// - scheduleReminder() : planuje powiadomienie (Edge Function → waitUntil)
-// - cancelReminder()   : anuluje zaplanowane powiadomienie
-// - registerSubscription(): odświeża subskrypcję przed każdym schedule
+// - subscribe()             : subskrybuje PushManager i zapisuje w bazie
+// - unsubscribe()           : usuwa subskrypcję z bazy i przeglądarki
+// - scheduleReminder()      : planuje powiadomienie na czas `endsAt`
+// - cancelReminder()        : anuluje pojedynczy harmonogram
+// - cancelRemindersForTask(): anuluje wszystkie harmonogramy zadania
+// - registerSubscription()  : odświeża subskrypcję przed planowaniem
 // ============================================================
 
 import { supabase } from './supabase'
@@ -27,8 +32,8 @@ function vapidToArray() {
 
 const VAPID_KEY_ARRAY = VAPID_PUBLIC_KEY ? vapidToArray() : null
 
-/** Najdłuższy czas, na który planujemy powiadomienie (16 min). */
-export const MAX_PUSH_DELAY_MS = 16 * 60_000
+/** Najdłuższy czas, na który planujemy powiadomienie (1 rok). */
+export const MAX_PUSH_DELAY_MS = 366 * 24 * 60 * 60_000
 
 /** 'ios' | 'android' | 'web' */
 export function detectPlatform() {
@@ -40,8 +45,20 @@ export function detectPlatform() {
   return 'web'
 }
 
+/**
+ * Czy przeglądarka wspiera Web Push.
+ *
+ * UWAGA: nie ma czegoś takiego jak `navigator.pushManager` — PushManager
+ * wisi na rejestracji Service Workera (`reg.pushManager`). Sprawdzamy
+ * więc same interfejsy, a nie zmyśloną właściwość.
+ */
 export async function isPushSupported() {
-  return !!(navigator.pushManager && 'subscribe' in navigator.pushManager)
+  if (typeof window === 'undefined') return false
+  return (
+    'serviceWorker' in navigator &&
+    'PushManager' in window &&
+    'Notification' in window
+  )
 }
 
 /** Czy aplikacja działa w trybie standalone (PWA z ikony)? */
@@ -54,23 +71,44 @@ export function isStandalone() {
   )
 }
 
-/** Aktywna subskrypcja w przeglądarce (null jeśli brak) */
-export async function getActiveSubscription() {
+/** Rejestracja Service Workera (istniejąca albo nowa). */
+async function getRegistration() {
+  if (!('serviceWorker' in navigator)) return null
   try {
-    return await navigator.pushManager.getSubscription()
+    const existing = await navigator.serviceWorker.getRegistration('/')
+    if (existing) return existing
+    return await navigator.serviceWorker.register('/sw.js', { scope: '/' })
   } catch {
     return null
   }
 }
 
-/** Zapisana subskrypcja w bazie (lub null) */
+/** Aktywna subskrypcja w przeglądarce (null jeśli brak) */
+export async function getActiveSubscription() {
+  try {
+    const reg = await getRegistration()
+    if (!reg?.pushManager) return null
+    return await reg.pushManager.getSubscription()
+  } catch {
+    return null
+  }
+}
+
+/** Zapisana subskrypcja w bazie (lub null). Obsługuje wiele urządzeń. */
 export async function getStoredSubscription() {
-  const { data } = await supabase.from('push_subscriptions').select('id, platform').maybeSingle()
+  const { data, error } = await supabase
+    .from('push_subscriptions')
+    .select('id, platform, endpoint')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (error) return null
   return data ?? null
 }
 
 export async function isSubscribed() {
-  return !!(await getStoredSubscription())
+  const [browserSub, stored] = await Promise.all([getActiveSubscription(), getStoredSubscription()])
+  return !!(browserSub && stored)
 }
 
 /**
@@ -84,38 +122,51 @@ function withTimeout(promise, ms, message) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
 }
 
+/** Zapisuje subskrypcję przez Edge Function (service_role po stronie serwera). */
 async function saveSubscription(sub) {
-  const { data: session } = await supabase.auth.getSession()
-  const userId = session?.session?.user?.id
-  if (!userId) throw new Error('Brak zalogowanego użytkownika')
   const json = typeof sub.toJSON === 'function' ? sub.toJSON() : JSON.parse(JSON.stringify(sub))
-  // user_id NIE podajemy — trigger bazy (set_push_sub_user_id) nadaje go z auth.uid().
-  // To eliminuje błędy RLS „row violates row-level security".
-  const { error } = await supabase.from('push_subscriptions').insert({
-    subscription: json,
-    platform: detectPlatform(),
+  if (!json?.endpoint || !json?.keys?.auth || !json?.keys?.p256dh) {
+    throw new Error('Nieprawidłowa subskrypcja push.')
+  }
+
+  const { data, error } = await supabase.functions.invoke('task-reminder', {
+    body: {
+      action: 'subscribe',
+      subscription: {
+        endpoint: json.endpoint,
+        keys: { auth: json.keys.auth, p256dh: json.keys.p256dh },
+      },
+      platform: detectPlatform(),
+    },
   })
-  if (error) throw error
+
+  if (error) {
+    let message = 'Nie udało się zapisać subskrypcji push.'
+    try {
+      const ctx = await error.context?.json?.()
+      if (ctx?.error) message = ctx.error
+    } catch {
+      /* ignoruj */
+    }
+    throw new Error(message)
+  }
+  if (data?.error) throw new Error(data.error)
   return json
 }
 
 /**
- * Prosi o zgodę na powiadomienia — wywołuje NATYWNY DIALOG iOS.
+ * Prosi o zgodę na powiadomienia.
  *
- * Kluczowe: na iOS Safari ta funkcja MUSI zostać wywołana:
- * 1. Z gestu użytkownika (kliknięcie przycisku)
- * 2. Gdy aplikacja działa w trybie standalone (z ikony)
- *
- * FitPlanner model — oddzielna funkcja, wywoływana PRZED pm.subscribe().
+ * Na iOS Safari natywny dialog pojawia się TYLKO w trybie standalone
+ * (PWA dodana do ekranu głównego). Na desktopie/Androidzie push działa
+ * również w zwykłej karcie, więc nie blokujemy tego bez potrzeby.
  */
 export async function requestPushPermission() {
   if (typeof Notification === 'undefined') return 'unsupported'
   if (Notification.permission === 'granted') return 'granted'
   if (Notification.permission === 'denied') return 'denied'
 
-  // Na iOS Safari dialog pojawi się TYLKO gdy aplikacja jest standalone.
-  // Jeśli nie standalone — zwracamy 'unsupported' i informujemy użytkownika.
-  if (!isStandalone()) return 'unsupported'
+  if (detectPlatform() === 'ios' && !isStandalone()) return 'unsupported'
 
   try {
     return await Notification.requestPermission()
@@ -125,76 +176,63 @@ export async function requestPushPermission() {
 }
 
 export async function subscribe() {
-  const dbg = (...a) => console.log('[push] ...', ...a)
-  dbg('start; isSecureContext:', isSecureContext)
-
   if (!isSecureContext) {
     throw new Error('Push wymaga HTTPS. Otwórz aplikację przez https:// (PWA z ikony).')
   }
-
   if (!VAPID_PUBLIC_KEY) throw new Error('Brak klucza VAPID (VITE_VAPID_PUBLIC_KEY)')
-
-  // Rejestracja SW — na iOS Safari pushManager pojawia się TYLKO po rejestracji SW.
-  // KLUCZOWE: używamy `reg.pushManager` (z obiektu rejestracji), nie `navigator.pushManager`
-  // (na iOS navigator.pushManager bywa niedostępny, ale reg.pushManager działa).
-  let reg = null
-  if (navigator.serviceWorker) {
-    dbg('SW controller:', navigator.serviceWorker.controller ? 'kontroluje' : 'bez kontrolera')
-    try {
-      reg = await withTimeout(
-        (async () => {
-          const existing = await navigator.serviceWorker.getRegistration('/')
-          return existing || await navigator.serviceWorker.register('/sw.js', { scope: '/' })
-        })(),
-        15000,
-        'Rejestracja Service Workera się nie udała. Odśwież stronę i spróbuj ponownie.',
-      )
-      dbg('SW registered OK, scope:', reg?.scope)
-    } catch {
-      /* SW niedostępny — próbuj dalej */
-    }
+  if (!(await isPushSupported())) {
+    throw new Error('Push nie jest wspierany w tej przeglądarce.')
   }
 
-  // Sprawdź reg.pushManager PO rejestracji SW (na iOS dostępny dopiero później)
-  const pm = reg?.pushManager || navigator.pushManager
-  if (!pm || !('subscribe' in pm)) {
-    dbg('pushManager STILL unavailable after SW register')
-    throw new Error('Push nie jest wspierany w tej przeglądarce. Upewnij się, że aplikacja jest zainstalowana z ikony (standalone).')
+  const reg = await withTimeout(
+    getRegistration(),
+    15000,
+    'Rejestracja Service Workera się nie udała. Odśwież stronę i spróbuj ponownie.',
+  )
+  if (!reg?.pushManager || !('subscribe' in reg.pushManager)) {
+    throw new Error(
+      'Push nie jest dostępny. Na iPhone dodaj aplikację do ekranu głównego i otwórz ją z ikony.',
+    )
   }
-  dbg('pushManager available from reg.pushManager')
 
   let existing = null
   try {
-    existing = await pm.getSubscription()
-  } catch (e) {
-    dbg('getSubscription error:', e?.message || e)
+    existing = await reg.pushManager.getSubscription()
+  } catch {
+    /* brak subskrypcji */
   }
-  dbg('getSubscription:', existing ? 'już jest sub' : 'brak')
   if (existing) return saveSubscription(existing)
 
-  /* ── pm.subscribe() ────────────────────────────────────────────────────
-     Zgoda na powiadomienia MUSI być uzyskana PRZED wywołaniem subscribe()
-     (z gestu użytkownika, w trybie standalone). Wykonuje to caller
-     (TaskModal / PushSettingsModal) przez requestPushPermission(). */
   const sub = await withTimeout(
-    pm.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_KEY_ARRAY }),
+    reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_KEY_ARRAY }),
     30000,
-    'Nie otrzymałem zgody na powiadomienia. Zaakceptuj dialog z ikoną powiadomień w przeglądarce, potem kliknij „Włącz" ponownie.',
+    'Nie otrzymałem zgody na powiadomienia. Zaakceptuj dialog z ikoną powiadomień i kliknij „Włącz” ponownie.',
   )
   if (!sub) throw new Error('Nie otrzymałem subskrypcji push. Zaakceptuj dialog i spróbuj ponownie.')
-  dbg('subscribe OK')
+
   return saveSubscription(sub)
 }
 
 export async function unsubscribe() {
   const sub = await getActiveSubscription()
+  let endpoint = null
+
   if (sub) {
     try {
+      const json = sub.toJSON()
+      endpoint = json?.endpoint ?? null
       await sub.unsubscribe()
     } catch {
-      /* ignorer */
+      /* ignoruj */
     }
   }
+
+  if (endpoint) {
+    const { error } = await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint)
+    if (error) throw error
+    return
+  }
+
   const stored = await getStoredSubscription()
   if (stored) {
     const { error } = await supabase.from('push_subscriptions').delete().eq('id', stored.id)
@@ -205,38 +243,26 @@ export async function unsubscribe() {
 /* ── Planowanie i anulowanie przypomnień ─────────────────────────────────── */
 
 /**
- * Odświeża subskrypcję push w bazie (upsert po endpoint).
+ * Odświeża subskrypcję push w bazie.
  *
  * Wywołujemy to **przed każdym planowaniem**, bo subskrypcja może wygasnąć
  * (przeinstalowanie PWA, wyczyszczenie danych, wygasanie tokenów APNs/FCM).
- * Timeout chroni przed utknięciem planowania.
  */
-export async function registerSubscription(timeoutMs = 3000) {
-  const wynik = await withTimeout(
-    (async () => {
-      const sub = await getActiveSubscription()
-      if (!sub) return false
-
-      const json = sub.toJSON()
-      if (!json.endpoint || !json.keys?.auth || !json.keys?.p256dh) return false
-
-      const { error } = await supabase.functions.invoke('task-reminder', {
-        body: {
-          action: 'subscribe',
-          subscription: {
-            endpoint: json.endpoint,
-            keys: { auth: json.keys.auth, p256dh: json.keys.p256dh },
-          },
-          platform: detectPlatform(),
-        },
-      })
-
-      return !error
-    })(),
-    timeoutMs,
-  )
-
-  return wynik === true
+export async function registerSubscription(timeoutMs = 5000) {
+  try {
+    const wynik = await withTimeout(
+      (async () => {
+        const sub = await getActiveSubscription()
+        if (!sub) return false
+        await saveSubscription(sub)
+        return true
+      })(),
+      timeoutMs,
+    )
+    return wynik === true
+  } catch {
+    return false
+  }
 }
 
 /** Wynik planowania powiadomienia */
@@ -253,16 +279,23 @@ export const PUSH_RESULT_KEYS = Object.values(PUSH_RESULT)
  * Planuje powiadomienie systemowe na czas `endsAt`.
  *
  * @param {number} endsAt - timestamp (ms) gdy powiadomienie ma zostać wysłane
- * @returns {Promise<{ ok: boolean; id?: string; powod?: string }>}
+ * @param {string | null} [taskId] - id zadania (do kliknięcia w powiadomienie)
+ * @returns {Promise<{ ok: boolean; id?: string; powod?: string; message?: string }>}
  */
-export async function scheduleReminder(endsAt) {
+export async function scheduleReminder(endsAt, taskId = null) {
   if (!endsAt || typeof endsAt !== 'number') {
     return { ok: false, powod: PUSH_RESULT.invalidTime }
   }
 
   const delay = endsAt - Date.now()
   if (delay <= 0) return { ok: false, powod: PUSH_RESULT.tooLate }
-  if (delay > MAX_PUSH_DELAY_MS) return { ok: false, powod: PUSH_RESULT.tooLate }
+  if (delay > MAX_PUSH_DELAY_MS) {
+    return {
+      ok: false,
+      powod: PUSH_RESULT.tooLate,
+      message: 'Przypomnienie można ustawić maksymalnie rok wcześniej.',
+    }
+  }
 
   try {
     const { data, error } = await supabase.functions.invoke('task-reminder', {
@@ -271,17 +304,30 @@ export async function scheduleReminder(endsAt) {
         endsAt,
         title: 'CaleidoScope',
         body: 'Nadszedł czas na zadanie!',
+        taskId: taskId || null,
       },
     })
 
-    if (error) return { ok: false, powod: PUSH_RESULT.serverError }
+    if (error) {
+      let message = 'Nie udało się zaplanować powiadomienia.'
+      try {
+        const ctx = await error.context?.json?.()
+        if (ctx?.error) message = ctx.error
+      } catch {
+        /* ignoruj */
+      }
+      return { ok: false, powod: PUSH_RESULT.serverError, message }
+    }
+    if (data?.error) {
+      return { ok: false, powod: PUSH_RESULT.serverError, message: data.error }
+    }
 
     const id = data?.id
     if (typeof id !== 'string') return { ok: false, powod: PUSH_RESULT.serverError }
 
     return { ok: true, id }
-  } catch {
-    return { ok: false, powod: PUSH_RESULT.serverError }
+  } catch (e) {
+    return { ok: false, powod: PUSH_RESULT.serverError, message: e?.message }
   }
 }
 
@@ -299,7 +345,22 @@ export async function cancelReminder(id, powod = 'uzytkownik') {
       body: { action: 'cancel', id, powod },
     })
   } catch {
-    /* anulowanie best-effort — jeśli się nie uda, powiadomienie i tak dotrze,
-       ale to tylko dokładność, nie awaria */
+    /* anulowanie best-effort */
+  }
+}
+
+/**
+ * Anuluje wszystkie aktywne harmonogramy danego zadania.
+ * Działa również po przeładowaniu aplikacji (nie polega na `_scheduleId` w pamięci).
+ */
+export async function cancelRemindersForTask(taskId, powod = 'zakonczona') {
+  if (!taskId || typeof taskId !== 'string') return
+
+  try {
+    await supabase.functions.invoke('task-reminder', {
+      body: { action: 'cancel', taskId, powod },
+    })
+  } catch {
+    /* anulowanie best-effort */
   }
 }

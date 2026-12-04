@@ -5,7 +5,7 @@
 // ============================================================
 
 import { precacheAndRoute, createHandlerBoundToURL } from 'workbox-precaching'
-import { registerRoute, NavigationRoute, setDefaultHandler } from 'workbox-routing'
+import { registerRoute, NavigationRoute } from 'workbox-routing'
 import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies'
 import { skipWaiting, clientsClaim } from 'workbox-core'
 
@@ -20,11 +20,14 @@ precacheAndRoute(self.__WB_MANIFEST)
 // a w manifestzie jest wpis 'index.html' (nie root '/'), więc '/' rzuca non-precached-url
 // już przy ewaluacji skryptu SW -> cała rejestracja SW spada.
 const fallbackHandler = createHandlerBoundToURL('/index.html')
-registerRoute(new NavigationRoute(fallbackHandler, { allowlist: [/^\/$/] }))
+registerRoute(new NavigationRoute(fallbackHandler))
 
-// 3) Obrazki z Supabase — Cache First (stale, niezmienne).
+// 3) Publiczne obrazki z Supabase Storage — Cache First (stale, niezmienne).
 registerRoute(
-  ({ url }) => url.origin === 'https://pcawveickeunombtjikm.supabase.co' && url.pathname.startsWith('/storage/v1/image'),
+  ({ url }) =>
+    url.origin === 'https://pcawveickeunombtjikm.supabase.co' &&
+    (url.pathname.startsWith('/storage/v1/object/public/') ||
+      url.pathname.startsWith('/storage/v1/render/image/public/')),
   new CacheFirst({ cacheName: 'images', plugins: [] }),
 )
 
@@ -38,79 +41,86 @@ registerRoute(
 // 5) Web Push — powiadomienia push (działają z zablokowanym ekranem)
 // ============================================================
 
-// Type guards (SW nie jest TS-compiled przez tsc; czysta walidacja w czasie run-time).
-function isPushEvent(event: PushEvent): event is PushEvent {
-  return typeof event.showNotification === 'function'
+type PushPayload = {
+  title?: string
+  body?: string
+  taskId?: string | null
+  task_id?: string | null
+}
+
+function readPushPayload(event: PushEvent): PushPayload {
+  if (!event.data) return {}
+  try {
+    const parsed = event.data.json()
+    return parsed && typeof parsed === 'object' ? (parsed as PushPayload) : {}
+  } catch {
+    // Nie każdy push musi być JSON-em — pokaż przynajmniej surowy tekst.
+    try {
+      return { body: event.data.text() }
+    } catch {
+      return {}
+    }
+  }
 }
 
 self.addEventListener('push', (event) => {
-  if (!isPushEvent(event)) return
-
-  let data: { title?: string; body?: string; taskId?: string } = {}
-  try {
-    data = event.json() ?? {}
-  } catch {
-    data = {}
-  }
-
+  const data = readPushPayload(event)
   const title = data.title || 'CaleidoScope'
   const body = data.body || 'Masz nowe zadanie.'
-  const taskId = data.taskId
+  const taskId = data.taskId ?? data.task_id ?? null
 
   const actions: NotificationAction[] = []
-  if (taskId) {
-    actions.push({ action: 'open', title: 'Otwórz' })
-  }
+  if (taskId) actions.push({ action: 'open', title: 'Otwórz' })
   actions.push({ action: 'close', title: 'Zamknij' })
 
-  event.showNotification(title, {
-    body,
-    icon: '/pwa-192x192.png',
-    badge: '/pwa-64x64.png',
-    tag: `task-${taskId ?? 'reminder'}`,
-    actions,
-  })
+  // showNotification jest metodą rejestracji SW, NIE zdarzenia push.
+  // waitUntil jest wymagane, żeby SW nie został ubity przed wyświetleniem (iOS).
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-64x64.png',
+      tag: taskId ? `task-${taskId}` : 'task-reminder',
+      data: { taskId },
+      actions,
+    }),
+  )
 })
 
 // Kliknięcie powiadomienia — otwórz zadanie (lub skup się na karcie).
 self.addEventListener('notificationclick', (event) => {
-  const action = event.action
-  const tag = event.notification.tag || ''
-  const taskId = tag.startsWith('task-') ? tag.slice('task-'.length) : null
+  event.notification.close()
 
-  if (action === 'close') {
-    event.notification.close()
-    return
-  }
+  if (event.action === 'close') return
 
-  if (taskId) {
-    // Otwórz konkretne zadanie (lub skup się na nim, jeśli już otwarte).
-    event.waitUntil(
-      (async () => {
-        const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-        for (const client of clientsList) {
-          if (client.url.includes(`/task/${taskId}`)) {
-            void client.focus()
+  const taskId = event.notification.data?.taskId || null
+  const targetPath = taskId ? `/?task=${encodeURIComponent(taskId)}` : '/'
+
+  event.waitUntil(
+    (async () => {
+      const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+
+      for (const client of clientsList) {
+        let url: URL
+        try {
+          url = new URL(client.url)
+        } catch {
+          continue
+        }
+        if (url.origin !== self.location.origin) continue
+
+        if (taskId) {
+          if (url.searchParams.get('task') === taskId) {
+            await client.focus()
             return
           }
+        } else if (url.pathname === '/' || url.pathname === '/board') {
+          await client.focus()
+          return
         }
-        const url = new URL(`/task/${taskId}`, self.location.origin)
-        void self.clients.openWindow(url.toString())
-      })(),
-    )
-  } else {
-    // Powiadomienie bez zadania — skup się na głównej karcie.
-    event.waitUntil(
-      (async () => {
-        const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-        for (const client of clientsList) {
-          if (client.url === self.location.href) {
-            void client.focus()
-            return
-          }
-        }
-        void self.clients.openWindow('/')
-      })(),
-    )
-  }
+      }
+
+      await self.clients.openWindow(targetPath)
+    })(),
+  )
 })

@@ -5,7 +5,7 @@ import { formatDate, isOverdue, isToday, initials, avatarColor } from '../utils'
 import { DueChip, PriorityChip } from './chips'
 import ConfirmDeleteModal from './ConfirmDeleteModal'
 import { useState } from 'react'
-import { cancelReminder, PUSH_RESULT } from '../lib/push'
+import { cancelRemindersForTask } from '../lib/push'
 
 export default function TaskRowCard({ task }) {
   const { setStatus, deleteTask, archiveTask } = useProject()
@@ -19,9 +19,9 @@ export default function TaskRowCard({ task }) {
 
   const complete = async (e) => {
     e.stopPropagation()
-    // Anuluj harmonogram push jeśli istnieje.
-    if (task._scheduleId && !done) {
-      cancelReminder(task._scheduleId, 'zakonczona')
+    // Anuluj harmonogramy push tego zadania.
+    if (!done) {
+      cancelRemindersForTask(task.id, 'zakonczona')
     }
     setStatus(task.id, done ? 'todo' : 'done')
     if (!done) toast('Zadanie ukończone ���', 'success')
@@ -29,10 +29,8 @@ export default function TaskRowCard({ task }) {
 
   const handleUnarchive = async (e) => {
     e.stopPropagation()
-    // Anuluj harmonogram push jeśli istnieje.
-    if (task._scheduleId) {
-      cancelReminder(task._scheduleId, 'zakonczona')
-    }
+    // Anuluj harmonogramy push tego zadania.
+    cancelRemindersForTask(task.id, 'zakonczona')
     archiveTask(task.id, false)
     toast('Zadanie przywrócone do "Zrobione"', 'success')
     setShowUnarchiveConfirm(false)
@@ -52,10 +50,8 @@ export default function TaskRowCard({ task }) {
   }
 
   const handleDeleteConfirm = async () => {
-    // Anuluj harmonogram push jeśli istnieje.
-    if (task._scheduleId) {
-      cancelReminder(task._scheduleId, 'zakonczona')
-    }
+    // Anuluj harmonogramy push tego zadania.
+    cancelRemindersForTask(task.id, 'zakonczona')
     deleteTask(task.id)
     toast('Usunięto zadanie', 'default')
     setShowDeleteConfirm(false)

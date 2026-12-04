@@ -6,6 +6,24 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+/** Odczyt klucza z nowego słownika Supabase; fallback na legacy service_role. */
+function readSecretKey(): string {
+  try {
+    const raw = Deno.env.get('SUPABASE_SECRET_KEYS')
+    if (raw) {
+      const parsed = JSON.parse(raw) as Record<string, unknown>
+      if (parsed && typeof parsed === 'object') {
+        if (typeof parsed.default === 'string') return parsed.default
+        const first = Object.values(parsed).find((v) => typeof v === 'string')
+        if (typeof first === 'string') return first
+      }
+    }
+  } catch {
+    /* ignoruj — użyj fallbacku */
+  }
+  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? Deno.env.get('SERVICE_ROLE_KEY') ?? ''
+}
+
 serve(async (req) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
@@ -13,10 +31,10 @@ serve(async (req) => {
   }
 
   try {
-    // Create admin client with service role key
+    // Create admin client with secret key (new API key, legacy fallback)
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+      readSecretKey(),
       {
         auth: {
           autoRefreshToken: false,

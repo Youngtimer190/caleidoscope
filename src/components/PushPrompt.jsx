@@ -86,19 +86,22 @@ export default function PushPrompt() {
     setLoading(true)
     setError('')
     try {
-      // Sprawdź standalone PRZED próbą subskrypcji.
-      if (!isStandalone()) {
-        throw new Error(
-          'Powiadomienia wymagają, aby aplikacja była OTWARTA Z EKRANU GŁÓWNEGO (z ikony PWA). Otwórz ją ponownie z ikony i spróbuj.',
-        )
-      }
-
-      // Poproś o zgodę — to wywołuje NATYWNY DIALOG iOS.
+      // Poproś o zgodę — to wywołuje NATYWNY DIALOG iOS (w trybie standalone).
       const perm = await requestPushPermission()
       console.log('[PushPrompt] requestPushPermission:', perm)
 
       if (perm === 'denied') {
         throw new Error('Odmówiono dostępu do powiadomień w ustawieniach iPhone\'a.')
+      }
+      if (perm === 'unsupported') {
+        throw new Error(
+          isStandalone()
+            ? 'Przeglądarka nie wspiera powiadomień push.'
+            : 'Na iPhone dodaj aplikację do ekranu głównego i otwórz ją z ikony, aby włączyć powiadomienia.',
+        )
+      }
+      if (perm !== 'granted') {
+        throw new Error('Nie przyznano zgody na powiadomienia.')
       }
 
       // Zapisz subskrypcję.

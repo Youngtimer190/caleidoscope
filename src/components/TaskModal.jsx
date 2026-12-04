@@ -3,7 +3,7 @@ import { X, Plus, Check, Calendar, Flag, Bell, BellOff } from 'lucide-react'
 import { useProject, STATUSES, STATUS_MAP, PRIORITIES, PRIORITY_KEYS, uid } from '../store'
 import { useEditor, useToast, useEscape } from '../ui'
 import { addDays, todayISO, isoToDatetimeLocal, datetimeLocalToISO } from '../utils'
-import { scheduleReminder, cancelReminder, registerSubscription, PUSH_RESULT, isStandalone, requestPushPermission, subscribe, unsubscribe, isSubscribed } from '../lib/push'
+import { scheduleReminder, cancelRemindersForTask, registerSubscription, PUSH_RESULT, isStandalone, requestPushPermission, subscribe, unsubscribe, isSubscribed } from '../lib/push'
 
 function Field({ label, children, hint }) {
   return (
@@ -64,8 +64,6 @@ export default function TaskModal() {
   const [titleError, setTitleError] = useState('')
   const [dateStartError, setDateStartError] = useState('')
   const [dateEndError, setDateEndError] = useState('')
-  // Harmonogram push — śledzony lokalnie, nie zapisywany w bazie.
-  const [scheduleId, setScheduleId] = useState(editorTask._scheduleId ?? null)
   const titleRef = useRef(null)
   const dueDateRef = useRef(null)
   const dueDateEndRef = useRef(null)
@@ -95,31 +93,24 @@ export default function TaskModal() {
     setSubInput('')
   }
 
-  /** Zaplanuj powiadomienie push — best-effort, nie blokuje zapisu. */
-  async function schedulePushReminder() {
+  /** Zaplanuj powiadomienie push — best-effort, nie blokuje zamknięcia modala. */
+  async function schedulePushReminder(taskId) {
     const reminderISO = datetimeLocalToISO(reminderAt)
     const endsAt = reminderISO ? new Date(reminderISO).getTime() : null
     if (!endsAt || endsAt <= Date.now()) return
 
-    // Odśwież subskrypcję (timeout 3 s — nie blokuj zapisu)
-    registerSubscription(3000).catch(() => {})
+    // Najpierw upewnij się, że subskrypcja jest w bazie (Edge Function sprawdza jej istnienie).
+    await registerSubscription(5000).catch(() => {})
 
-    // Zaplanuj powiadomienie
-    const result = await scheduleReminder(endsAt)
+    const result = await scheduleReminder(endsAt, taskId)
     if (result.ok) {
-      setScheduleId(result.id)
-      // Zapisz _scheduleId w obiekcie zadania — żeby list view mógł anulować.
-      const taskWithSchedule = { ...editorTask, _scheduleId: result.id }
-      if (!isNew) {
-        updateTask(taskWithSchedule)
-      }
       toast('Przypomnienie zaplanowane 🔔', 'success')
     } else if (result.powod !== PUSH_RESULT.tooLate) {
-      toast('Nie udało się zaplanować powiadomienia', 'default')
+      toast(result.message || 'Nie udało się zaplanować powiadomienia', 'error')
     }
   }
 
-  const save = () => {
+  const save = async () => {
     let firstBadRef = null
     let firstMsg = ''
 
@@ -163,34 +154,34 @@ export default function TaskModal() {
       assignee: assignee.trim() || null,
       subtasks,
     }
+
+    let taskId = editorTask.id
     if (isNew) {
-      addTask(payload)
+      const saved = await addTask(payload)
+      if (!saved) {
+        toast('Nie udało się dodać zadania', 'error')
+        return
+      }
+      taskId = saved.id
       toast('Zadanie dodane 🚀', 'success')
     } else {
       updateTask({ ...editorTask, ...payload })
       toast('Zapisano zmiany', 'success')
     }
 
-    // Anuluj stary harmonogram (jeśli istnieje) — nowy zastąpi poprzedni.
-    if (scheduleId) {
-      cancelReminder(scheduleId, 'zastapienie')
-      setScheduleId(null)
-    }
-
-    // Zaplanuj nowy, jeśli reminderAt jest ustawiony.
-    if (reminderAt) {
-      schedulePushReminder()
-    }
-
     closeEditor()
+
+    // Anuluj poprzednie harmonogramy tego zadania, potem zaplanuj nowy.
+    // Robimy to po zamknięciu modala, żeby nie blokować UI.
+    ;(async () => {
+      if (taskId) await cancelRemindersForTask(taskId, 'zastapienie')
+      if (reminderAt) await schedulePushReminder(taskId)
+    })()
   }
 
   const remove = async () => {
-    // Anuluj harmonogram push przed usunięciem zadania.
-    if (scheduleId) {
-      cancelReminder(scheduleId, 'zakonczona')
-      setScheduleId(null)
-    }
+    // Anuluj harmonogramy push przed usunięciem zadania.
+    await cancelRemindersForTask(editorTask.id, 'zakonczona')
     deleteTask(editorTask.id)
     toast('Usunięto zadanie', 'default')
     closeEditor()
@@ -414,12 +405,16 @@ export default function TaskModal() {
                     } else {
                       setPushLoading(true)
                       try {
-                        if (!isStandalone()) {
-                          throw new Error('Otwórz aplikację z ikony PWA na ekranie głównym.')
-                        }
                         const perm = await requestPushPermission()
-                        if (perm === 'denied') throw new Error('Odmowa w ustawieniach iPhone\'a.')
-                        if (perm === 'unsupported') throw new Error('Push nie wspierany — użyj Safari.')
+                        if (perm === 'denied') throw new Error("Odmowa w ustawieniach iPhone'a.")
+                        if (perm === 'unsupported') {
+                          throw new Error(
+                            isStandalone()
+                              ? 'Przeglądarka nie wspiera powiadomień push.'
+                              : 'Na iPhone dodaj aplikację do ekranu głównego i otwórz ją z ikony, aby włączyć powiadomienia.',
+                          )
+                        }
+                        if (perm !== 'granted') throw new Error('Nie przyznano zgody na powiadomienia.')
                         await subscribe()
                         setPushEnabled(true)
                         toast('Powiadomienia włączone ✅', 'success')

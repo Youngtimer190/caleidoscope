@@ -27,7 +27,28 @@ const VIEWS = {
 function AppInner() {
   const { view } = useNav()
   const { editorTask, openEditor } = useEditor()
+  const { tasks, loading } = useProject()
   const ActiveView = VIEWS[view] || BoardView
+
+  // Deep link z powiadomienia push: /?task=<id> otwiera edytor zadania.
+  useEffect(() => {
+    if (loading) return
+    const params = new URLSearchParams(window.location.search)
+    const taskId = params.get('task')
+    if (!taskId) return
+
+    const task = tasks.find((t) => t.id === taskId)
+    if (task) openEditor(task)
+
+    // Usuń parametr, żeby odświeżenie strony nie otwierało modala ponownie.
+    params.delete('task')
+    const qs = params.toString()
+    window.history.replaceState(
+      {},
+      '',
+      window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash,
+    )
+  }, [loading, tasks, openEditor])
 
   // Skrót: 'n' tworzy nowe zadanie (poza polami tekstowymi)
   useEffect(() => {
