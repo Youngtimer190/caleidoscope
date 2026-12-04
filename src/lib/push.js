@@ -112,18 +112,18 @@ export async function requestPushPermission() {
 }
 
 export async function subscribe() {
-  const pm = navigator.pushManager
   const dbg = (...a) => console.log('[push] ...', ...a)
-  dbg('start; pushManager present:', !!pm, 'isSecureContext:', isSecureContext)
-  if (!pm || !('subscribe' in pm)) throw new Error('Push nie jest wspierany w tej przeglądarce')
+  dbg('start; isSecureContext:', isSecureContext, 'pushManager:', !!navigator.pushManager)
+
+  if (!isSecureContext) {
+    throw new Error('Push wymaga HTTPS. Otwórz aplikację przez https:// (PWA z ikony).')
+  }
+
   if (!VAPID_PUBLIC_KEY) throw new Error('Brak klucza VAPID (VITE_VAPID_PUBLIC_KEY)')
 
-  const existing = await pm.getSubscription()
-  dbg('getSubscription:', existing ? 'już jest sub (id=' + existing.subscriptionId.slice(0, 8) + ')' : 'brak')
-  if (existing) return saveSubscription(existing)
-
+  // Rejestracja SW — na iOS Safari pushManager pojawia się TYLKO po rejestracji SW.
   if (navigator.serviceWorker) {
-    dbg('SW controller:', navigator.serviceWorker.controller ? 'kontroluje' : 'bez kontrolera', 'ready...')
+    dbg('SW controller:', navigator.serviceWorker.controller ? 'kontroluje' : 'bez kontrolera')
     try {
       await withTimeout(
         navigator.serviceWorker.ready,
@@ -135,6 +135,18 @@ export async function subscribe() {
       /* SW niedostępny — próbuj dalej */
     }
   }
+
+  // Sprawdź pushManager PO rejestracji SW (na iOS dostępny dopiero później)
+  const pm = navigator.pushManager
+  if (!pm || !('subscribe' in pm)) {
+    dbg('pushManager STILL unavailable after SW ready')
+    throw new Error('Push nie jest wspierany w tej przeglądarce. Upewnij się, że aplikacja jest zainstalowana z ikony (standalone).')
+  }
+  dbg('pushManager available, secure context:', isSecureContext)
+
+  const existing = await pm.getSubscription()
+  dbg('getSubscription:', existing ? 'już jest sub (id=' + existing.subscriptionId.slice(0, 8) + ')' : 'brak')
+  if (existing) return saveSubscription(existing)
 
   /* ── pm.subscribe() ────────────────────────────────────────────────────
      Zgoda na powiadomienia MUSI być uzyskana PRZED wywołaniem subscribe()
