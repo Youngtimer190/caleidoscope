@@ -201,7 +201,26 @@ export async function subscribe() {
   } catch {
     /* brak subskrypcji */
   }
-  if (existing) return saveSubscription(existing)
+
+  // Subskrypcja utworzona ze starym kluczem VAPID nie zadziała z nowym
+  // kluczem prywatnym (Apple/Google zwracają 403). Wymuś odnowienie.
+  if (existing) {
+    const usedKey = existing.options?.applicationServerKey
+    const used = usedKey ? new Uint8Array(usedKey) : null
+    const sameKey =
+      !!used &&
+      !!VAPID_KEY_ARRAY &&
+      used.length === VAPID_KEY_ARRAY.length &&
+      used.every((b, i) => b === VAPID_KEY_ARRAY[i])
+
+    if (sameKey) return saveSubscription(existing)
+
+    try {
+      await existing.unsubscribe()
+    } catch {
+      /* i tak spróbujemy utworzyć nową */
+    }
+  }
 
   const sub = await withTimeout(
     reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_KEY_ARRAY }),
@@ -252,9 +271,9 @@ export async function registerSubscription(timeoutMs = 5000) {
   try {
     const wynik = await withTimeout(
       (async () => {
-        const sub = await getActiveSubscription()
-        if (!sub) return false
-        await saveSubscription(sub)
+        // subscribe() ponownie użyje aktualnej subskrypcji, a jeśli powstała
+        // ze starym kluczem VAPID — odnowi ją i zapisze w bazie.
+        await subscribe()
         return true
       })(),
       timeoutMs,
@@ -280,9 +299,10 @@ export const PUSH_RESULT_KEYS = Object.values(PUSH_RESULT)
  *
  * @param {number} endsAt - timestamp (ms) gdy powiadomienie ma zostać wysłane
  * @param {string | null} [taskId] - id zadania (do kliknięcia w powiadomienie)
+ * @param {{ title?: string, body?: string }} [message] - treść powiadomienia (tytuł/opis zadania)
  * @returns {Promise<{ ok: boolean; id?: string; powod?: string; message?: string }>}
  */
-export async function scheduleReminder(endsAt, taskId = null) {
+export async function scheduleReminder(endsAt, taskId = null, message = {}) {
   if (!endsAt || typeof endsAt !== 'number') {
     return { ok: false, powod: PUSH_RESULT.invalidTime }
   }
@@ -297,13 +317,17 @@ export async function scheduleReminder(endsAt, taskId = null) {
     }
   }
 
+  const title = String(message.title ?? '').trim().slice(0, 120) || 'CaleidoScope'
+  const body =
+    String(message.body ?? '').trim().slice(0, 240) || 'Przypomnienie o zadaniu'
+
   try {
     const { data, error } = await supabase.functions.invoke('task-reminder', {
       body: {
         action: 'schedule',
         endsAt,
-        title: 'CaleidoScope',
-        body: 'Nadszedł czas na zadanie!',
+        title,
+        body,
         taskId: taskId || null,
       },
     })
