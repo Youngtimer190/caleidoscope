@@ -102,7 +102,10 @@ export default function TaskModal() {
     // Najpierw upewnij się, że subskrypcja jest w bazie (Edge Function sprawdza jej istnienie).
     await registerSubscription(5000).catch(() => {})
 
-    const result = await scheduleReminder(endsAt, taskId)
+    const result = await scheduleReminder(endsAt, taskId, {
+      title: title.trim(),
+      body: description.trim() || `Termin: ${dueDate}`,
+    })
     if (result.ok) {
       toast('Przypomnienie zaplanowane 🔔', 'success')
     } else if (result.powod !== PUSH_RESULT.tooLate) {
