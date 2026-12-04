@@ -15,6 +15,18 @@ import { supabase } from './supabase'
 
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY
 
+/** Konwertuje base64url VAPID do Uint8Array (wymagane przez pushManager.subscribe). */
+function vapidToArray() {
+  const b64url = VAPID_PUBLIC_KEY.replace(/-/g, '+').replace(/_/g, '/')
+  const padded = b64url.padEnd(Math.ceil(b64url.length / 4) * 4, '=')
+  const binary = atob(padded)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
+}
+
+const VAPID_KEY_ARRAY = VAPID_PUBLIC_KEY ? vapidToArray() : null
+
 /** Najdłuższy czas, na który planujemy powiadomienie (16 min). */
 export const MAX_PUSH_DELAY_MS = 16 * 60_000
 
@@ -150,8 +162,13 @@ export async function subscribe() {
   }
   dbg('pushManager available from reg.pushManager')
 
-  const existing = await pm.getSubscription()
-  dbg('getSubscription:', existing ? 'już jest sub (id=' + existing.subscriptionId.slice(0, 8) + ')' : 'brak')
+  let existing = null
+  try {
+    existing = await pm.getSubscription()
+  } catch (e) {
+    dbg('getSubscription error:', e?.message || e)
+  }
+  dbg('getSubscription:', existing ? 'już jest sub' : 'brak')
   if (existing) return saveSubscription(existing)
 
   /* ── pm.subscribe() ────────────────────────────────────────────────────
@@ -159,11 +176,12 @@ export async function subscribe() {
      (z gestu użytkownika, w trybie standalone). Wykonuje to caller
      (TaskModal / PushSettingsModal) przez requestPushPermission(). */
   const sub = await withTimeout(
-    pm.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_PUBLIC_KEY }),
+    pm.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_KEY_ARRAY }),
     30000,
     'Nie otrzymałem zgody na powiadomienia. Zaakceptuj dialog z ikoną powiadomień w przeglądarce, potem kliknij „Włącz" ponownie.',
   )
-  dbg('subscribe OK, subscriptionId:', sub.subscriptionId.slice(0, 8))
+  if (!sub) throw new Error('Nie otrzymałem subskrypcji push. Zaakceptuj dialog i spróbuj ponownie.')
+  dbg('subscribe OK')
   return saveSubscription(sub)
 }
 
