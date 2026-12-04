@@ -136,25 +136,10 @@ export async function subscribe() {
     }
   }
 
-  /* ── KLUCZOWE: proś o zgodę PRZED pm.subscribe() ──────────────────────
-     Na iOS Safari natywny dialog pojawi się TYLKO gdy:
-     1. Aplikacja jest standalone (otwarta z ikony)
-     2. Wywołanie jest z gestu użytkownika (tu: z kliknięcia przycisku)
-     
-     FitPlanner model — requestPushPermission() osobno, przed pm.subscribe(). */
-  const permResult = await requestPushPermission()
-  dbg('requestPushPermission result:', permResult)
-
-  if (permResult === 'unsupported') {
-    throw new Error(
-      'Powiadomienia wymagają, aby aplikacja była OTWARTA Z EKRANU GŁÓWNEGO (z ikony PWA). Otwórz ją ponownie z ikony i spróbuj.',
-    )
-  }
-  if (permResult === 'denied') {
-    throw new Error('Odmówiono dostępu do powiadomień w ustawieniach iPhone\'a.')
-  }
-
-  dbg('wywołuję pm.subscribe() — powinien pojawi się dialog zgody')
+  /* ── pm.subscribe() ────────────────────────────────────────────────────
+     Zgoda na powiadomienia MUSI być uzyskana PRZED wywołaniem subscribe()
+     (z gestu użytkownika, w trybie standalone). Wykonuje to caller
+     (TaskModal / PushSettingsModal) przez requestPushPermission(). */
   const sub = await withTimeout(
     pm.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_PUBLIC_KEY }),
     30000,
