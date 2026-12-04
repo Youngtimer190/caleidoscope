@@ -113,7 +113,7 @@ export async function requestPushPermission() {
 
 export async function subscribe() {
   const dbg = (...a) => console.log('[push] ...', ...a)
-  dbg('start; isSecureContext:', isSecureContext, 'pushManager:', !!navigator.pushManager)
+  dbg('start; isSecureContext:', isSecureContext)
 
   if (!isSecureContext) {
     throw new Error('Push wymaga HTTPS. Otwórz aplikację przez https:// (PWA z ikony).')
@@ -122,27 +122,33 @@ export async function subscribe() {
   if (!VAPID_PUBLIC_KEY) throw new Error('Brak klucza VAPID (VITE_VAPID_PUBLIC_KEY)')
 
   // Rejestracja SW — na iOS Safari pushManager pojawia się TYLKO po rejestracji SW.
+  // KLUCZOWE: używamy `reg.pushManager` (z obiektu rejestracji), nie `navigator.pushManager`
+  // (na iOS navigator.pushManager bywa niedostępny, ale reg.pushManager działa).
+  let reg = null
   if (navigator.serviceWorker) {
     dbg('SW controller:', navigator.serviceWorker.controller ? 'kontroluje' : 'bez kontrolera')
     try {
-      await withTimeout(
-        navigator.serviceWorker.ready,
+      reg = await withTimeout(
+        (async () => {
+          const existing = await navigator.serviceWorker.getRegistration('/')
+          return existing || await navigator.serviceWorker.register('/sw.js', { scope: '/' })
+        })(),
         15000,
         'Rejestracja Service Workera się nie udała. Odśwież stronę i spróbuj ponownie.',
       )
-      dbg('SW ready OK')
+      dbg('SW registered OK, scope:', reg?.scope)
     } catch {
       /* SW niedostępny — próbuj dalej */
     }
   }
 
-  // Sprawdź pushManager PO rejestracji SW (na iOS dostępny dopiero później)
-  const pm = navigator.pushManager
+  // Sprawdź reg.pushManager PO rejestracji SW (na iOS dostępny dopiero później)
+  const pm = reg?.pushManager || navigator.pushManager
   if (!pm || !('subscribe' in pm)) {
-    dbg('pushManager STILL unavailable after SW ready')
+    dbg('pushManager STILL unavailable after SW register')
     throw new Error('Push nie jest wspierany w tej przeglądarce. Upewnij się, że aplikacja jest zainstalowana z ikony (standalone).')
   }
-  dbg('pushManager available, secure context:', isSecureContext)
+  dbg('pushManager available from reg.pushManager')
 
   const existing = await pm.getSubscription()
   dbg('getSubscription:', existing ? 'już jest sub (id=' + existing.subscriptionId.slice(0, 8) + ')' : 'brak')
