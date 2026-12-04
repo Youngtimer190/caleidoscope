@@ -89,8 +89,9 @@ async function saveSubscription(sub) {
   const userId = session?.session?.user?.id
   if (!userId) throw new Error('Brak zalogowanego użytkownika')
   const json = typeof sub.toJSON === 'function' ? sub.toJSON() : JSON.parse(JSON.stringify(sub))
+  // user_id NIE podajemy — trigger bazy (set_push_sub_user_id) nadaje go z auth.uid().
+  // To eliminuje błędy RLS „row violates row-level security".
   const { error } = await supabase.from('push_subscriptions').insert({
-    user_id: userId,
     subscription: json,
     platform: detectPlatform(),
   })
