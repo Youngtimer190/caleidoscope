@@ -231,3 +231,4 @@ Status: Milestones 2-4 complete — migration + client integration ready
 
 ### iOS Push Settings Modal Fix
 - [x] **PushSettingsModal** — naprawiono przycinanie od góry: `overflow-y-auto` + `max-h-[90dvh]` + `paddingBottom` z `safe-area-inset-bottom`. Header i footer `sticky` (nie przewijają się). `requestPushPermission()` wywoływane PRZED `subscribe()` (model FitPlanner) — to wywołuje NATYWNY DIALOG iOS. `isStandalone()` check przed próbą subskrypcji.
+- [x] **Przełącznik push przeniesiony do TaskModal** — usunięto przycisk "Włącz powiadomienia" z PushSettingsModal. Teraz przełącznik toggle (włącz/wyłącz) przy polu "Przypomnienie" w TaskModal. Wywołuje `requestPushPermission()` → `subscribe()` / `unsubscribe()`.

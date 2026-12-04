@@ -1,9 +1,9 @@
-import { useState, useRef } from 'react'
-import { X, Plus, Check, Calendar, Flag, Bell } from 'lucide-react'
+import { useState, useRef, useEffect } from 'react'
+import { X, Plus, Check, Calendar, Flag, Bell, BellOff } from 'lucide-react'
 import { useProject, STATUSES, STATUS_MAP, PRIORITIES, PRIORITY_KEYS, uid } from '../store'
 import { useEditor, useToast, useEscape } from '../ui'
 import { addDays, todayISO, isoToDatetimeLocal, datetimeLocalToISO } from '../utils'
-import { scheduleReminder, cancelReminder, registerSubscription, PUSH_RESULT } from '../lib/push'
+import { scheduleReminder, cancelReminder, registerSubscription, PUSH_RESULT, isStandalone, requestPushPermission, subscribe, unsubscribe, isSubscribed } from '../lib/push'
 
 function Field({ label, children, hint }) {
   return (
@@ -54,6 +54,8 @@ export default function TaskModal() {
   // Przypomnienie: datetime-local (czas lokalny). W modelu/bazie przechowane jako ISO (UTC).
   const [reminderAt, setReminderAt] = useState(isoToDatetimeLocal(editorTask.reminderAt || ''))
   const [reminderError, setReminderError] = useState('')
+  const [pushEnabled, setPushEnabled] = useState(false)
+  const [pushLoading, setPushLoading] = useState(false)
   const [tags, setTags] = useState(editorTask.tags || [])
   const [tagInput, setTagInput] = useState('')
   const [assignee, setAssignee] = useState(editorTask.assignee || '')
@@ -69,6 +71,17 @@ export default function TaskModal() {
   const dueDateEndRef = useRef(null)
 
   useEscape(closeEditor)
+
+  // Sprawdź czy push jest włączony przy otwarciu modala
+  useEffect(() => {
+    let cancelled = false
+    isSubscribed().then((sub) => {
+      if (!cancelled) setPushEnabled(sub)
+    }).catch(() => {
+      if (!cancelled) setPushEnabled(false)
+    })
+    return () => { cancelled = true }
+  }, [])
 
   const addTag = () => {
     const t = tagInput.trim().replace(/^#/, '').replace(/[,#]/g, '')
@@ -382,7 +395,54 @@ export default function TaskModal() {
           </Field>
 
           <Field label="Przypomnienie" hint="Opcjonalne — powiadomienie w telefonie">
-            <div className="space-y-2">
+            <div className="space-y-3">
+              {/* Przełącznik push */}
+              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 dark:border-white/10 dark:bg-white/5">
+                <div className="flex items-center gap-2">
+                  {pushEnabled ? <Bell className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> : <BellOff className="h-4 w-4 text-slate-400" />}
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                    Powiadomienia push
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (pushEnabled) {
+                      await unsubscribe()
+                      setPushEnabled(false)
+                      toast('Powiadomienia wyłączone', 'default')
+                    } else {
+                      setPushLoading(true)
+                      try {
+                        if (!isStandalone()) {
+                          throw new Error('Otwórz aplikację z ikony PWA na ekranie głównym.')
+                        }
+                        const perm = await requestPushPermission()
+                        if (perm === 'denied') throw new Error('Odmowa w ustawieniach iPhone\'a.')
+                        if (perm === 'unsupported') throw new Error('Push nie wspierany — użyj Safari.')
+                        await subscribe()
+                        setPushEnabled(true)
+                        toast('Powiadomienia włączone ✅', 'success')
+                      } catch (err) {
+                        toast(err?.message || 'Nie udało się włączyć powiadomień', 'error')
+                      } finally {
+                        setPushLoading(false)
+                      }
+                    }
+                  }}
+                  disabled={pushLoading}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition ${
+                    pushEnabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'
+                  }`}
+                  aria-label={pushEnabled ? 'Wyłącz powiadomienia' : 'Włącz powiadomienia'}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                      pushEnabled ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
               <div className="relative">
                 <Bell className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
