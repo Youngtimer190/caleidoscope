@@ -1,0 +1,14 @@
+# zależności i buildy
+node_modules
+dist
+.vercel
+
+# sekrety (VITE_* z .env trafiają do builda, ale .env z pełnymi kluczami nigdy)
+.env
+.env.*
+!.env.example
+
+# artefakty narzędzi
+.playwright-cli
+.pi-tmp-*
+*.log

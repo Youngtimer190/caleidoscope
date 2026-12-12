@@ -74,6 +74,9 @@ export function isStandalone() {
 /** Rejestracja Service Workera (istniejąca albo nowa). */
 async function getRegistration() {
   if (!('serviceWorker' in navigator)) return null
+  // W dev vite zwraca dla /sw.js index.html (text/html) — rejestracja zawsze
+  // się nie powiedzie i zaśmieja konsolę. Prawdziwy sw.js powstaje w buildzie.
+  if (import.meta.env.DEV) return null
   try {
     const existing = await navigator.serviceWorker.getRegistration('/')
     if (existing) return existing
@@ -379,6 +382,13 @@ export async function cancelReminder(id, powod = 'uzytkownik') {
  */
 export async function cancelRemindersForTask(taskId, powod = 'zakonczona') {
   if (!taskId || typeof taskId !== 'string') return
+
+  // Nowe zadania noszą optymistyczne ID w formes "t-...", a kolumna task_id
+  // w push_schedules jest typu UUID — zapytanie z takowym ID kończyło się
+  // 500 na serwerze (invalid input syntax for type uuid). Świeżo utworzone
+  // zadanie nie ma jeszcze żadnych harmonogramów, więc pomijamy wywołanie.
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+  if (!UUID_RE.test(taskId)) return
 
   try {
     await supabase.functions.invoke('task-reminder', {

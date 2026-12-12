@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useReducer, useMemo, useCallback, useState, useRef } from 'react'
 import { supabase, toTask, toTasks, toRow, toStickyNote, toStickyNotes, toStickyRow } from './lib/supabase'
+import { fireConfetti } from './lib/confetti'
 
 // ---- Konfiguracja statusów ----
 export const STATUSES = [
@@ -337,6 +338,8 @@ export function ProjectProvider({ children, userId }) {
   const updateTask = useCallback(async (task) => {
     if (!userId) return
     dispatch({ type: 'update', task })
+    const prevTask = tasksRef.current.find((t) => t.id === task.id)
+    if (task.status === 'done' && prevTask?.status !== 'done') fireConfetti()
 
     // If optimistic ID (t-...), look up real UUID from map first, then DB
     let dbId = task.id
@@ -421,6 +424,7 @@ export function ProjectProvider({ children, userId }) {
   const setStatus = useCallback(async (id, status) => {
     if (!userId) return
     dispatch({ type: 'setStatus', id, status })
+    if (status === 'done') fireConfetti()
 
     // If optimistic ID (t-...), look up real UUID from map first, then DB
     let dbId = id
@@ -707,6 +711,7 @@ export function ProjectProvider({ children, userId }) {
           updates.push(supabase.from('tasks').update({ status: newStatus, position: i }).eq('id', t.id))
         }
       }
+      if (destStatus === 'done' && sourceStatus !== 'done') fireConfetti()
     }
 
     try {
