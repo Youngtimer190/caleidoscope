@@ -286,7 +286,7 @@ export default function TaskModal() {
                       setReminderAt(`${e.target.value}T09:00`)
                     }
                   }}
-                  className={`input w-full pl-9 ${dateStartError ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
+                  className={`input w-full min-w-0 max-w-full pl-9 ${dateStartError ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
                   required
                   aria-label="Data rozpoczęcia zadania"
                   aria-invalid={!!dateStartError}
@@ -333,7 +333,7 @@ export default function TaskModal() {
                     setDueDateEnd(e.target.value)
                     if (dateEndError) setDateEndError('')
                   }}
-                  className={`input w-full pl-9 ${dateEndError ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
+                  className={`input w-full min-w-0 max-w-full pl-9 ${dateEndError ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
                   aria-label="Data zakończenia zadania"
                   aria-invalid={!!dateEndError}
                   aria-describedby={dateEndError ? 'due-date-end-err' : undefined}
@@ -451,7 +451,7 @@ export default function TaskModal() {
                     setReminderAt(e.target.value)
                     if (reminderError) setReminderError('')
                   }}
-                  className={`input w-full pl-9 ${reminderError ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
+                  className={`input w-full min-w-0 max-w-full pl-9 ${reminderError ? 'border-rose-400 ring-4 ring-rose-500/10' : ''}`}
                   aria-label="Data i godzina przypomnienia zadania"
                   aria-invalid={!!reminderError}
                   aria-describedby={reminderError ? 'reminder-err' : undefined}
