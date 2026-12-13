@@ -93,7 +93,7 @@ export default function TopBar() {
 
   return (
     <div
-      className="sticky z-10 border-b border-slate-200/70 bg-[#eef0f8]/90 backdrop-blur dark:border-white/5 dark:bg-[#0b0e16]/80"
+      className="sticky z-10 border-b border-slate-200/70 bg-[#eef0f8] dark:border-white/5 dark:bg-[#0b0e16]"
       style={{ top: 'env(safe-area-inset-top)' }}
     >
       <div className="flex items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-7 sm:py-3.5">
