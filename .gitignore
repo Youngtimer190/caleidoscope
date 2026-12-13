@@ -13,3 +13,4 @@ dist
 .pi/
 .pi-tmp-*
 *.log.pi/tmp/
+screen/
