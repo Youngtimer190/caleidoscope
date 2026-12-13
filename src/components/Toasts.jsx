@@ -2,8 +2,8 @@ import { CheckCircle2, Info, X } from 'lucide-react'
 import { useToast } from '../ui'
 
 const TONES = {
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200',
-  error: 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200',
+  success: 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950 dark:text-emerald-200',
+  error: 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-950 dark:text-rose-200',
   default: 'border-slate-200 bg-white text-slate-800 shadow-lg shadow-slate-900/5 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100',
 }
 
