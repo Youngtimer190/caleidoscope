@@ -24,7 +24,7 @@ export default function TaskRowCard({ task }) {
       cancelRemindersForTask(task.id, 'zakonczona')
     }
     setStatus(task.id, done ? 'todo' : 'done')
-    if (!done) toast('Zadanie ukończone ���', 'success')
+    if (!done) toast('Zadanie ukończone ✅', 'success')
   }
 
   const handleUnarchive = async (e) => {

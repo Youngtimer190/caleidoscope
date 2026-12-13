@@ -13,7 +13,7 @@ export const STATUS_MAP = Object.fromEntries(STATUSES.map((s) => [s.id, s]))
 
 // ---- Kolory notatek (sticky notes) ----
 export const STICKY_COLORS = [
-  { id: 'yellow', name: '��ółty', bg: 'bg-yellow-200 dark:bg-yellow-700/30', border: 'border-yellow-300 dark:border-yellow-600', text: 'text-yellow-900 dark:text-yellow-100', shadow: 'shadow-yellow-300/50 dark:shadow-yellow-800/30' },
+  { id: 'yellow', name: 'żółty', bg: 'bg-yellow-200 dark:bg-yellow-700/30', border: 'border-yellow-300 dark:border-yellow-600', text: 'text-yellow-900 dark:text-yellow-100', shadow: 'shadow-yellow-300/50 dark:shadow-yellow-800/30' },
   { id: 'orange', name: 'Pomarańczowy', bg: 'bg-orange-200 dark:bg-orange-700/30', border: 'border-orange-300 dark:border-orange-600', text: 'text-orange-900 dark:text-orange-100', shadow: 'shadow-orange-300/50 dark:shadow-orange-800/30' },
   { id: 'red', name: 'Czerwony', bg: 'bg-rose-200 dark:bg-rose-700/30', border: 'border-rose-300 dark:border-rose-600', text: 'text-rose-900 dark:text-rose-100', shadow: 'shadow-rose-300/50 dark:shadow-rose-800/30' },
   { id: 'pink', name: 'Różowy', bg: 'bg-pink-200 dark:bg-pink-700/30', border: 'border-pink-300 dark:border-pink-600', text: 'text-pink-900 dark:text-pink-100', shadow: 'shadow-pink-300/50 dark:shadow-pink-800/30' },

@@ -25,7 +25,7 @@ export default function TaskCard({ task, index }) {
       cancelRemindersForTask(task.id, 'zakonczona')
     }
     setStatus(task.id, done ? 'todo' : 'done')
-    if (!done) toast('Zadanie ukończone �����', 'success')
+    if (!done) toast('Zadanie ukończone ✅', 'success')
   }
 
   const confirmDelete = (e) => {
@@ -114,19 +114,6 @@ export default function TaskCard({ task, index }) {
           )}
 
           <div className="flex items-start gap-2.5">
-            {/* Checkbox ukończenia */}
-            <button
-              onClick={complete}
-              aria-label={done ? 'Oznacz jako niezrobione' : 'Oznacz jako zrobione'}
-              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-200 active:scale-90 ${
-                done
-                  ? 'border-emerald-500 bg-emerald-500 text-white'
-                  : 'border-slate-300 text-transparent hover:border-navy-400 hover:text-navy-400 dark:border-slate-600'
-              }`}
-            >
-              <Check className="h-3 w-3 animate-pop" strokeWidth={3} />
-            </button>
-
             <div className="min-w-0 flex-1">
               <div className={`text-[13.5px] font-semibold leading-snug ${done ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-800 dark:text-slate-100'}`}>
                 {task.title}
@@ -177,6 +164,19 @@ export default function TaskCard({ task, index }) {
                 </div>
               )}
             </div>
+
+            {/* Checkbox ukończenia — po prawej, powiększony dla dotknięcia palcem */}
+            <button
+              onClick={complete}
+              aria-label={done ? 'Oznacz jako niezrobione' : 'Oznacz jako zrobione'}
+              className={`mt-0.5 flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border-2 transition-all duration-200 active:scale-90 ${
+                done
+                  ? 'border-emerald-500 bg-emerald-500 text-white'
+                  : 'border-slate-300 text-transparent hover:border-navy-400 hover:text-navy-400 dark:border-slate-600'
+              }`}
+            >
+              <Check className="h-[21px] w-[21px] animate-pop" strokeWidth={3} />
+            </button>
           </div>
 
           {/* Delete confirmation modal - portal to avoid clipping */}

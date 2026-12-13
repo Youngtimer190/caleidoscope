@@ -10,5 +10,6 @@ dist
 
 # artefakty narzędzi
 .playwright-cli
+.pi/
 .pi-tmp-*
 *.log.pi/tmp/

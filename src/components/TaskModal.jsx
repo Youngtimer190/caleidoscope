@@ -456,6 +456,17 @@ export default function TaskModal() {
                   aria-invalid={!!reminderError}
                   aria-describedby={reminderError ? 'reminder-err' : undefined}
                 />
+                {/* iOS datetime-local nie ma własnego czyszczenia — systemowe „Wyzeruj" w pickera nie działa w PWA */}
+                {reminderAt && (
+                  <button
+                    type="button"
+                    onClick={() => setReminderAt('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-[12px] font-semibold text-rose-500 transition active:scale-95 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                    aria-label="Wyczyść przypomnienie"
+                  >
+                    Wyczyść
+                  </button>
+                )}
               </div>
               <p className="text-[11px] text-slate-400 dark:text-slate-500">
                 Gdy nadchodzi zadanie, telefon przypomni o nim o tej porze — działa nawet z zablokowanym ekranem.

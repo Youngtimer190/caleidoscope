@@ -88,3 +88,5 @@ CO ZOSTAŁO: ...
 ## PROJECT NOTES
 
 - 2026-12-13: iPhone PWA top blur = meta `apple-mobile-web-app-status-bar-style: black-translucent` w index.html (→ `default`); wcześniej backdrop-blur w komponentach (commit 3fbf832).
+- 2026-12-14: Repo nie ma `scripts/check-css.mjs` (tylko `check-vapid-pair.mjs`) — bramka CSS do nie uruchamiania.
+- 2026-12-14: W src były U+FFFD zamiast polskich znaków/emoji (mojibake z wcześniejszych edycji) — po zmianach z polskimi znakami uruchamiać `grep -rn $'\xef\xbf\xbd' src`.
