@@ -124,7 +124,7 @@ export default function PushPrompt() {
       className="fixed inset-x-4 z-40 sm:bottom-8 sm:max-w-md sm:mx-auto"
       style={{ bottom: 'max(3.5rem, env(safe-area-inset-bottom))' }}
     >
-      <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur dark:border-white/10 dark:bg-slate-900/95">
+      <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-lg dark:border-white/10 dark:bg-slate-900">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy-600 dark:bg-navy-500/15 dark:text-navy-300">
           {iosNotInstalled ? <Square className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
         </div>

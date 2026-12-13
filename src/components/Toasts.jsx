@@ -14,7 +14,7 @@ export default function Toasts() {
       {toasts.map((t) => (
         <div
           key={t.id}
-          className={`pointer-events-auto flex animate-toast-in items-center gap-3 rounded-2xl border px-3.5 py-3 text-sm font-medium shadow-xl backdrop-blur ${TONES[t.tone] || TONES.default}`}
+          className={`pointer-events-auto flex animate-toast-in items-center gap-3 rounded-2xl border px-3.5 py-3 text-sm font-medium shadow-xl ${TONES[t.tone] || TONES.default}`}
         >
           {t.tone === 'success' ? (
             <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />

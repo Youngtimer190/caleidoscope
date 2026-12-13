@@ -64,9 +64,8 @@ function AppInner() {
 
   return (
     <div className="app-shell relative flex min-h-[100dvh] bg-[#eef0f8] text-slate-900 md:h-[100dvh] md:overflow-hidden dark:bg-[#0b0e16] dark:text-slate-100">
-      {/* Dekoracyjna poświata tła */}
+      {/* Dekoracyjna poświata tła — tylko dolna; górna usunięta (rozmywa góry ekranu na iOS) */}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-32 right-1/4 h-72 w-72 rounded-full bg-navy-500/10 blur-3xl dark:bg-navy-500/[.07]" />
         <div className="absolute bottom-0 left-1/4 h-64 w-64 rounded-full bg-navy-600/5 blur-3xl dark:bg-navy-600/[.05]" />
       </div>
 
@@ -105,7 +104,7 @@ function MobileNav() {
     { id: 'archive', label: 'Archiwum', Icon: Archive },
   ]
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-slate-200/70 bg-white/90 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur dark:border-white/5 dark:bg-slate-900/90 md:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-slate-200/70 bg-white px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 dark:border-white/5 dark:bg-slate-900 md:hidden">
       {ITEMS.map((it) => {
         const Icon = it.Icon
         const active = view === it.id
@@ -153,7 +152,7 @@ function DataLoading() {
   if (!isLoading) return null
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#eef0f8]/95 dark:bg-[#0b0e16]/95 backdrop-blur-sm">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#eef0f8] dark:bg-[#0b0e16]">
       <div className="flex flex-col items-center gap-4">
         <div className="relative flex h-16 w-16 items-center justify-center">
           <Loader2 className="h-16 w-16 text-navy-500 animate-spin" />
