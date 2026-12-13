@@ -32,3 +32,8 @@
 ## 2026-12-14c — Checkbox na TaskCard (tablica)
 
 - Checkbox ukończenia przeniesiony z lewej na prawą stronę karty, powiększony h-5→h-7 / Check h-3→h-4 (TaskCard.jsx). Build EXIT=0.
+
+## 2026-12-14d — Naprawa przezroczystości dark mode
+
+- Przyczyna: `.card` miał `dark:bg-white/[.04]`, toasty success/error `dark:bg-*-500/10` — czytelne tylko z backdrop-blur, usuniętym w 3fbf832. Fix: `.card` → `dark:bg-[#161b28]`, toasty → `dark:bg-emerald-950` / `dark:bg-rose-950`.
+- Build EXIT=0, push 970e764 + 0ea5d66.
