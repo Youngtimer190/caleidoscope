@@ -29,7 +29,7 @@ export default function ConfirmDeleteModal({
   const Icon = CustomIcon || AlertTriangle
 
   const modalContent = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-sm animate-fade-in" onClick={onCancel}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 animate-fade-in" onClick={onCancel}>
       <div className="card relative w-full max-w-sm animate-modal-in rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-800" onClick={(e) => e.stopPropagation()}>
         <div className="flex flex-col items-center gap-3">
           <div className={`flex h-12 w-12 items-center justify-center rounded-full ${iconBgClass}`}>
