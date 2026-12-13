@@ -140,6 +140,14 @@
   .input {
     @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-navy-500 focus:ring-4 focus:ring-navy-500/15 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-navy-400 dark:focus:ring-navy-400/30;
   }
+  /* iOS Safari: natywne kontrole date/datetime-local ignorują width:100% w
+     kontenerze z overflow-auto i wymuszają poziomy scroll. Appearance:none
+     wyłącza natywny rendering (picker i tak działa po dotknięciu). */
+  .input[type="date"],
+  .input[type="datetime-local"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
   .btn-primary {
     @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-navy-600 to-navy-700 px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-navy-700/30 transition hover:from-navy-500 hover:to-navy-600 hover:shadow-md hover:shadow-navy-700/40 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50;
   }
