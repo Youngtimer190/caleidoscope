@@ -41,7 +41,7 @@ function Segmented({ value, onChange, options }) {
 
 export default function TaskModal() {
   const { editorTask, closeEditor } = useEditor()
-  const { addTask, updateTask, deleteTask } = useProject()
+  const { addTask, updateTask, deleteTask, resolveTaskId } = useProject()
   const { toast } = useToast()
   const isNew = editorTask._new === true
 
@@ -177,8 +177,16 @@ export default function TaskModal() {
     // Anuluj poprzednie harmonogramy tego zadania, potem zaplanuj nowy.
     // Robimy to po zamknięciu modala, żeby nie blokować UI.
     ;(async () => {
-      if (taskId) await cancelRemindersForTask(taskId, 'zastapienie')
-      if (reminderAt) await schedulePushReminder(taskId)
+      if (!taskId) return
+      // Optymistyczne id (`t-...`) nie zadziała z cancel/schedule push —
+      // serwer zapisuje wtedy wiersz bez task_id, którego nie da się anulować.
+      const realId = await resolveTaskId(taskId)
+      if (!realId) {
+        console.warn('[TaskModal] Brak prawdziwego id zadania — pomijam harmonogram push.', taskId)
+        return
+      }
+      await cancelRemindersForTask(realId, 'zastapienie')
+      if (reminderAt) await schedulePushReminder(realId)
     })()
   }
 

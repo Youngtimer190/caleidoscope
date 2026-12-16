@@ -254,6 +254,18 @@ serve(async (req) => {
       .lt('created_at', oneHourAgo)
       .or('cancelled.is.true,sent_at.is.not.null')
 
+    // Deduplikacja: jeśli dla tego zadania jest już aktywny harmonogram,
+    // anuluj go (np. podwójny zapis z klienta). Bez tego dwa wiersze
+    // wystrzelą dwa powiadomienia o tej samej godzinie.
+    if (taskId) {
+      await admin
+        .from('push_schedules')
+        .update({ cancelled: true })
+        .eq('user_id', userId)
+        .eq('task_id', taskId)
+        .eq('cancelled', false)
+    }
+
     const { data: inserted, error } = await admin
       .from('push_schedules')
       .insert({

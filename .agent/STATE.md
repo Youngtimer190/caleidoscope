@@ -37,3 +37,29 @@
 
 - Przyczyna: `.card` miał `dark:bg-white/[.04]`, toasty success/error `dark:bg-*-500/10` — czytelne tylko z backdrop-blur, usuniętym w 3fbf832. Fix: `.card` → `dark:bg-[#161b28]`, toasty → `dark:bg-emerald-950` / `dark:bg-rose-950`.
 - Build EXIT=0, push 970e764 + 0ea5d66.
+
+## 2026-12-16 — DIAGNOZA: podwójne powiadomienia push po edycji treści zadania
+
+### Objaw
+Dodanie zadania z przypomnieniem push → zmiana treści → zapis → w godzinie przypomnienia użytkownik dostaje 2 (potem N) powiadomień.
+
+### Przyczyna główna (kod)
+1. `store.jsx` `addTask`: dispatch `add` z optymistycznym id `t-...`, potem dispatch `update` z prawdziwym UUID. Reducer `update` podmienia tylko po dokładnym `id` → **widmo `t-...` zostaje na liście na zawsze**.
+2. `TaskModal.save()` przekazuje `editorTask.id` prosto do `cancelRemindersForTask` i `schedulePushReminder`. Jeśli to id widmo `t-...`:
+   - `cancelRemindersForTask` — guard `UUID_RE` cicho przerywa (anulowanie NIGDY nie dociera do serwera),
+   - `scheduleReminder` — serwer (`task-reminder`, action schedule) też testuje `UUID_RE` i zapisuje wiersz z `task_id = NULL`.
+3. Wiersz z `task_id = NULL` **nie da się anulować** ścieżką cancel po `task_id` (jedyna, której używa klient) → każdy kolejny zapis dopuszcza kolejny aktywny wiersz → dispatcher (`dispatch_due_push_schedules`) wysyła wszystkie o czasie.
+
+### Dowody (Supabase CLI, `db query --linked`)
+- `cron.job`: jeden job `push-schedules-dispatch` (stary `task-reminders`/`run_reminders` NIE jest winny).
+- `net._http_response` (14.12 10:36): DWA osobne POST-y do `send-reminders`, oba 200, `sent:7` — dla wierszy `db32e9cd` i `83331a45`, utworzonych 3 s w odstępach, ten sam `ends_at` 10:36, oba `task_id = NULL`, oba `sent` → użytkownik dostał podwójne powiadomienia.
+- Wszystkie testowe wiersze z 14.12 (10:35:04, 10:35:07, 10:37:12) mają `task_id = NULL`; wiersze utworzone z prawdziwym UUID (np. Faktura 13.12 21:15) mają `task_id` ustawiony, a edycja z 15.12 poprawnie anulowała stary wiersz — mechanizm cancel+schedule działa, dopóki id jest UUID.
+- `updateTask` w store obejmuje id `t-...` przez `optimisticIdMap` — dowód, że widma istnieją w stanie; `TaskModal.save()` nie ma takiego resolution.
+
+### Plan naprawy (do wykonania)
+1. `store.jsx addTask`: po wstawieniu realnego wiersza usuwać widmo — `dispatch({ type: 'delete', id: optimisticTask.id })` (reducer `delete` już istnieje).
+2. `TaskModal.save()`: przed cancel/schedule resolution do prawdziwego UUID (eksponować np. `resolveTaskId` ze store, fallback: lookup po tytułu jak `updateTask`).
+3. Wzmocnienie serwera (`task-reminder`, action `schedule`): przed insertem anulować aktywne wiersze tego samego `user_id`+`task_id` (defensywny duplikat przy podwójnym zapisie). Opcjonalnie: wiersze `task_id IS NULL` starsze niż X — sprzątać.
+
+### Następny krok
+Wykonać pkt 1-3, `npm run build`, test na iPhonie: dodaj zadanie z przypomnieniem (minutę do przodu), edytuj treść, zapisz → dokładnie jedno powiadomienie.

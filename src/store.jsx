@@ -84,7 +84,9 @@ function reducer(state, action) {
     case 'add':
       return [...state, action.task]
     case 'update':
-      return state.map((t) => (t.id === action.task.id ? action.task : t))
+      // `from` pozwala podmienić zadanie po starym (optymistycznym) id —
+      // bez tego widmo `t-...` zostaje na liście obok prawdziwego UUID.
+      return state.map((t) => (t.id === (action.from ?? action.task.id) ? action.task : t))
     case 'delete':
       return state.filter((t) => t.id !== action.id)
     case 'setStatus':
@@ -327,13 +329,51 @@ export function ProjectProvider({ children, userId }) {
       const realTask = toTask(inserted)
       // Map optimistic ID -> real UUID for instant lookup
       optimisticIdMap.current.set(optimisticTask.id, realTask.id)
-      dispatch({ type: 'update', task: realTask })
+      // Podmień widmo `t-...` prawdziwym zadaniem (inaczej na liście zostają
+      // dwa karty i edycja po starym id psuje harmonogramy push).
+      dispatch({ type: 'update', task: realTask, from: optimisticTask.id })
       return realTask
     } catch (err) {
       handleError(err, 'addTask')
       return null
     }
   }, [userId, handleError])
+
+  /**
+   * Rozwiąż optymistyczne id (`t-...`) do prawdziwego UUID z bazy.
+   * Mechanizm push (cancel/schedule w `task-reminder`) działa tylko na UUID —
+   * wiersz `push_schedules` bez `task_id` nie da się już anulować.
+   * Zwraca `null`, gdy nie da się ustalić prawdziwego id.
+   */
+  const resolveTaskId = useCallback(async (id) => {
+    if (!id || typeof id !== 'string') return id
+    if (!id.startsWith('t-')) return id
+
+    const mappedId = optimisticIdMap.current.get(id)
+    if (mappedId) return mappedId
+
+    if (!userId) return null
+    const existingTask = tasksRef.current.find((t) => t.id === id)
+    if (!existingTask) return null
+
+    try {
+      const { data } = await supabase
+        .from('tasks')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('title', existingTask.title)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (data) {
+        optimisticIdMap.current.set(id, data.id)
+        return data.id
+      }
+    } catch (err) {
+      console.warn('[resolveTaskId] Nie udało się ustalić UUID:', err)
+    }
+    return null
+  }, [userId])
 
   const updateTask = useCallback(async (task) => {
     if (!userId) return
@@ -1097,6 +1137,7 @@ export function ProjectProvider({ children, userId }) {
       addTask,
       updateTask,
       deleteTask,
+      resolveTaskId,
       setStatus,
       toggleSub,
       onDragEnd,
@@ -1119,6 +1160,7 @@ export function ProjectProvider({ children, userId }) {
       addTask,
       updateTask,
       deleteTask,
+      resolveTaskId,
       setStatus,
       toggleSub,
       onDragEnd,
