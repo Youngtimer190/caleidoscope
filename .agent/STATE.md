@@ -70,3 +70,14 @@ Wykonać pkt 1-3, `npm run build`, test na iPhonie: dodaj zadanie z przypomnieni
 - `task-reminder` (action `schedule`): przed insertem anuluje aktywne wiersze tego samego `user_id`+`task_id` (deduplikacja przy podwójnym zapisie).
 - Dowody: `npm run build` EXIT=0; `supabase functions deploy task-reminder --yes` → "Deployed Functions."; commit `db56303` wypchnięty na GitHub (Vercel: wdrożyć `vercel --prod` jeśli auto-deploy z gałęzi nie działa).
 - Ryzyko known: stare wiersze `push_schedules` z `task_id IS NULL` (jeśli jeszcze aktywne) nie da się anulować po task_id — do ręcznego sprzątania SQL-em; testowe z 14.12 są już `sent`.
+
+## 2026-12-19 — Sticky notes: wygląd prawdziwej karteczki
+- Cel: karteczki na kanbanie mają wyglądać jak papierowe Post-ity.
+- Zrobione: `index.css` — klasa `.sticky-paper` (gradient papieru z jasnym paskiem kleju u góry, podwinięty róg `::after`, miękki cień z offsetem, 8 wariantów `--paper`/`--paper-deep`), `--font-hand: Caveat` w `@theme`; `index.html` — font Caveat w Google Fonts; `store.jsx` — `STICKY_COLORS` na nowe klasy (`sticky-paper sticky-*`, atramentowe `text-*-900`, puste `border`/`shadow`); `StickyNote.jsx` — przezroczysty pasek uchwytu (grip przy hover), deterministyczny przechył `rotate` per notatka, `stopPropagation` na `mousedown` przycisków i dropdownu, nowa treść/edycja textarea.
+- Dowody: `npm run build` EXIT=0; w dist CSS obecne `.sticky-paper` (9×), warianty, Caveat, `text-*-900`; `verify-ui.mjs` EXIT=0 (app startuje, konsola czysta); brak mojibake w `src`.
+- Następny krok / known: wizualnie nie obejrzane w przeglądarce (wymaga logowania do Supabase) — do potwierdzenia kliknięciem po zalogowaniu.
+
+## 2026-12-19 — Dopracowanie ColorPicker w StickyNoteModal
+- Zrobione: próbki kolorów bez bordere'ów — zaznaczony ma obrómkę `ring-*-900/60` w kolorze atramentu danej karteczki + `scale-105`; ticker na środku = okrągły badge `bg-*-900/90` z białą ptaszką (`strokeWidth=3`), animacja `animate-pop`; hover unosi próbkę (`-translate-y-0.5` + cień); obok labela "Kolor notatki" chip z nazwą wybranego koloru (zamiast dekoracyjnej ikony Palette); nazwy kolorów znormalizowane do małych liter; focus-visible ring dla klawiatury.
+- Dowody: `npm run build` EXIT=0; brak mojibake; `Palette` nie jest już importowany w modalu.
+- Następny krok: potwierdzić wizualnie po zalogowaniu (modal → Nowa notatka → sekcja "Kolor notatki").

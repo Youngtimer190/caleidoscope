@@ -1,16 +1,21 @@
 import { useState, useRef, useEffect } from 'react'
-import { X, Palette, Check } from 'lucide-react'
+import { X, Check } from 'lucide-react'
 import { useProject, STICKY_COLORS, STICKY_COLOR_MAP } from '../store'
 import { useEditor, useToast, useEscape } from '../ui'
 
 function ColorPicker({ selectedColor, onChange }) {
+  const selected = STICKY_COLOR_MAP[selectedColor] || STICKY_COLORS[0]
   return (
     <div className="space-y-3">
-      <label className="flex items-baseline justify-between text-[13px] font-semibold text-slate-600 dark:text-slate-300">
-        Kolor notatki
-        <Palette className="h-4 w-4 text-slate-400" />
-      </label>
-      <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Wybierz kolor notatki">
+      <div className="flex items-baseline justify-between">
+        <label className="text-[13px] font-semibold text-slate-600 dark:text-slate-300">
+          Kolor notatki
+        </label>
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-white/10 dark:text-slate-300">
+          {selected.name}
+        </span>
+      </div>
+      <div className="grid grid-cols-4 gap-2.5" role="radiogroup" aria-label="Wybierz kolor notatki">
         {STICKY_COLORS.map((c) => {
           const isSelected = selectedColor === c.id
           return (
@@ -20,17 +25,17 @@ function ColorPicker({ selectedColor, onChange }) {
               role="radio"
               aria-checked={isSelected}
               onClick={() => onChange(c.id)}
-              className={`relative aspect-square rounded-xl border-4 transition-all active:scale-90 ${
+              className={`relative aspect-square rounded-lg transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 active:scale-90 ${
                 isSelected
-                  ? 'border-navy-500 shadow-[0_0_0_2px_theme(colors.navy.500)] scale-105'
-                  : 'border-transparent hover:border-slate-300 dark:hover:border-white/20'
-              } ${c.bg} ${c.border}`}
+                  ? `scale-105 ${c.ring}`
+                  : 'opacity-80 hover:-translate-y-0.5 hover:opacity-100 hover:shadow-md'
+              } ${c.bg}`}
               aria-label={c.name}
             >
               {isSelected && (
-                <span className="absolute inset-0 flex items-center justify-center">
-                  <span className="h-5 w-5 rounded-full bg-white/80 text-navy-600 dark:bg-navy-900/80 dark:text-navy-300">
-                    <Check className="h-4 w-4" />
+                <span className="absolute inset-0 flex animate-pop items-center justify-center">
+                  <span className={`flex h-6 w-6 items-center justify-center rounded-full shadow-sm ${c.badge}`}>
+                    <Check className="h-3.5 w-3.5" strokeWidth={3} />
                   </span>
                 </span>
               )}

@@ -4,6 +4,7 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
 
   /* Navy color palette */
   --color-navy-50:  #f0f4f8;
@@ -170,3 +171,60 @@
     display: none;
   }
 }
+
+/* ---- Sticky notes: look & feel prawdziwej karteczki ---- */
+.sticky-paper {
+  --paper: #fef08a;
+  --paper-deep: #fde047;
+  --curl: color-mix(in srgb, var(--paper-deep) 88%, black 12%);
+  position: relative;
+  border-radius: 3px 3px 5px 2px;
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--paper), white 22%) 0%, /* pasek kleju - jaśniej u góry */
+      var(--paper) 12%,
+      var(--paper) 78%,
+      var(--paper-deep) 100% /* dół lekko ciemniejszy */
+    );
+  box-shadow:
+    0 1px 1px rgba(15, 23, 42, 0.12),
+    0 6px 10px -4px rgba(15, 23, 42, 0.20),
+    0 16px 24px -12px rgba(15, 23, 42, 0.30);
+  transition: box-shadow 0.2s ease;
+}
+.sticky-paper:hover {
+  box-shadow:
+    0 1px 1px rgba(15, 23, 42, 0.14),
+    0 10px 16px -6px rgba(15, 23, 42, 0.24),
+    0 24px 36px -16px rgba(15, 23, 42, 0.36);
+}
+/* podwinięty róg w prawym dolnym narożniku */
+.sticky-paper::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  background: linear-gradient(135deg, transparent 46%, var(--curl) 50%);
+  border-bottom-right-radius: 5px;
+  filter: drop-shadow(-1.5px -1.5px 1.5px rgba(15, 23, 42, 0.20));
+}
+.sticky-paper textarea {
+  font-family: var(--font-hand);
+  font-size: 1.3rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.sticky-paper textarea::placeholder {
+  opacity: 0.4;
+}
+.sticky-yellow { --paper: #fef08a; --paper-deep: #fde047; }
+.sticky-orange { --paper: #fed7aa; --paper-deep: #fdba74; }
+.sticky-rose   { --paper: #fecdd3; --paper-deep: #fda4af; }
+.sticky-pink   { --paper: #fbcfe8; --paper-deep: #f9a8d4; }
+.sticky-purple { --paper: #e9d5ff; --paper-deep: #d8b4fe; }
+.sticky-sky    { --paper: #bae6fd; --paper-deep: #7dd3fc; }
+.sticky-emerald{ --paper: #a7f3d0; --paper-deep: #6ee7b7; }
+.sticky-slate  { --paper: #e2e8f0; --paper-deep: #cbd5e1; }

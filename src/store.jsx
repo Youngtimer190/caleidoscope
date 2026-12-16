@@ -12,15 +12,16 @@ export const STATUSES = [
 export const STATUS_MAP = Object.fromEntries(STATUSES.map((s) => [s.id, s]))
 
 // ---- Kolory notatek (sticky notes) ----
+// bg: klasa papieru (sticky-paper + wariant koloru z index.css), border/shadow: niepotrzebne — cień i papier robią całą robotę
 export const STICKY_COLORS = [
-  { id: 'yellow', name: 'żółty', bg: 'bg-yellow-200 dark:bg-yellow-700/30', border: 'border-yellow-300 dark:border-yellow-600', text: 'text-yellow-900 dark:text-yellow-100', shadow: 'shadow-yellow-300/50 dark:shadow-yellow-800/30' },
-  { id: 'orange', name: 'Pomarańczowy', bg: 'bg-orange-200 dark:bg-orange-700/30', border: 'border-orange-300 dark:border-orange-600', text: 'text-orange-900 dark:text-orange-100', shadow: 'shadow-orange-300/50 dark:shadow-orange-800/30' },
-  { id: 'red', name: 'Czerwony', bg: 'bg-rose-200 dark:bg-rose-700/30', border: 'border-rose-300 dark:border-rose-600', text: 'text-rose-900 dark:text-rose-100', shadow: 'shadow-rose-300/50 dark:shadow-rose-800/30' },
-  { id: 'pink', name: 'Różowy', bg: 'bg-pink-200 dark:bg-pink-700/30', border: 'border-pink-300 dark:border-pink-600', text: 'text-pink-900 dark:text-pink-100', shadow: 'shadow-pink-300/50 dark:shadow-pink-800/30' },
-  { id: 'purple', name: 'Fioletowy', bg: 'bg-purple-200 dark:bg-purple-700/30', border: 'border-purple-300 dark:border-purple-600', text: 'text-purple-900 dark:text-purple-100', shadow: 'shadow-purple-300/50 dark:shadow-purple-800/30' },
-  { id: 'blue', name: 'Niebieski', bg: 'bg-sky-200 dark:bg-sky-700/30', border: 'border-sky-300 dark:border-sky-600', text: 'text-sky-900 dark:text-sky-100', shadow: 'shadow-sky-300/50 dark:shadow-sky-800/30' },
-  { id: 'green', name: 'Zielony', bg: 'bg-emerald-200 dark:bg-emerald-700/30', border: 'border-emerald-300 dark:border-emerald-600', text: 'text-emerald-900 dark:text-emerald-100', shadow: 'shadow-emerald-300/50 dark:shadow-emerald-800/30' },
-  { id: 'gray', name: 'Szary', bg: 'bg-slate-200 dark:bg-slate-700/30', border: 'border-slate-300 dark:border-slate-600', text: 'text-slate-900 dark:text-slate-100', shadow: 'shadow-slate-300/50 dark:shadow-slate-800/30' },
+  { id: 'yellow', name: 'żółty', bg: 'sticky-paper sticky-yellow', border: '', text: 'text-yellow-900', shadow: '', ring: 'ring-yellow-900/60', badge: 'bg-yellow-900/90 text-yellow-50' },
+  { id: 'orange', name: 'pomarańczowy', bg: 'sticky-paper sticky-orange', border: '', text: 'text-orange-900', shadow: '', ring: 'ring-orange-900/60', badge: 'bg-orange-900/90 text-orange-50' },
+  { id: 'red', name: 'czerwony', bg: 'sticky-paper sticky-rose', border: '', text: 'text-rose-900', shadow: '', ring: 'ring-rose-900/60', badge: 'bg-rose-900/90 text-rose-50' },
+  { id: 'pink', name: 'różowy', bg: 'sticky-paper sticky-pink', border: '', text: 'text-pink-900', shadow: '', ring: 'ring-pink-900/60', badge: 'bg-pink-900/90 text-pink-50' },
+  { id: 'purple', name: 'fioletowy', bg: 'sticky-paper sticky-purple', border: '', text: 'text-purple-900', shadow: '', ring: 'ring-purple-900/60', badge: 'bg-purple-900/90 text-purple-50' },
+  { id: 'blue', name: 'niebieski', bg: 'sticky-paper sticky-sky', border: '', text: 'text-sky-900', shadow: '', ring: 'ring-sky-900/60', badge: 'bg-sky-900/90 text-sky-50' },
+  { id: 'green', name: 'zielony', bg: 'sticky-paper sticky-emerald', border: '', text: 'text-emerald-900', shadow: '', ring: 'ring-emerald-900/60', badge: 'bg-emerald-900/90 text-emerald-50' },
+  { id: 'gray', name: 'szary', bg: 'sticky-paper sticky-slate', border: '', text: 'text-slate-900', shadow: '', ring: 'ring-slate-900/60', badge: 'bg-slate-900/90 text-slate-50' },
 ]
 
 export const STICKY_COLOR_MAP = Object.fromEntries(STICKY_COLORS.map((c) => [c.id, c]))

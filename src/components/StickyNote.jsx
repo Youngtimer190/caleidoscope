@@ -5,6 +5,12 @@ import { useProject, STICKY_COLOR_MAP, STICKY_COLORS } from '../store'
 import { useToast } from '../ui'
 import ConfirmDeleteModal from './ConfirmDeleteModal'
 
+// Lekkie, deterministyczne przechyły - każda karteczka leży minimalnie krzywo jak na prawdziwej tablicy
+const TILTS = [-1.8, 1.4, -1.0, 2.1, -2.3, 0.8, 1.7, -0.6]
+function tiltFor(id) {
+  return TILTS[((id || '').charCodeAt(0) + (id || '').length) % TILTS.length]
+}
+
 function StickyNoteContent({ note, provided, snapshot }) {
   const { updateStickyNote, deleteStickyNote } = useProject()
   const { toast } = useToast()
@@ -14,6 +20,7 @@ function StickyNoteContent({ note, provided, snapshot }) {
   const textareaRef = useRef(null)
   const colorPickerRef = useRef(null)
   const color = STICKY_COLOR_MAP[note.color] || STICKY_COLOR_MAP.yellow
+  const tilt = tiltFor(note.id)
 
   const confirmDelete = (e) => {
     e.stopPropagation()
@@ -90,21 +97,20 @@ function StickyNoteContent({ note, provided, snapshot }) {
     <div
       ref={provided.innerRef}
       {...provided.draggableProps}
-      style={combinedStyle}
-      className={`group w-full ${color.bg} ${color.border} ${color.text} ${color.shadow} border-2 rounded-xl p-3 select-none ${
+      style={{ ...combinedStyle, rotate: `${tilt}deg` }}
+      className={`group w-full ${color.bg} ${color.text} p-3 select-none ${
         snapshot.isDragging
-          ? 'z-20 scale-[1.02] shadow-xl ring-2 ring-navy-500/40 dark:ring-navy-300/60'
-          : 'hover:shadow-lg cursor-grab'
+          ? 'z-20 scale-[1.03] shadow-2xl ring-2 ring-navy-500/40 dark:ring-navy-300/60'
+          : 'cursor-grab'
       }`}
     >
       {/* VISIBLE DRAG HANDLE BAR at top - large, obvious target that doesn't interfere with content */}
       <div
         {...provided.dragHandleProps}
-        className="relative -mx-3 -mt-3 mb-2 h-8 rounded-t-xl flex items-center justify-between px-2 bg-slate-200/50 dark:bg-white/10 hover:bg-slate-200/80 dark:hover:bg-white/20 transition-colors cursor-grab touch-none active:cursor-grabbing group-hover:opacity-100 opacity-60"
-        style={{ cursor: 'grab' }}
+        className="relative -mx-3 -mt-3 mb-1.5 flex h-8 items-center justify-between px-2 cursor-grab touch-none active:cursor-grabbing"
         aria-label="Przeciągnij notatkę"
       >
-        <GripVertical className="h-4 w-4 text-slate-400" />
+        <GripVertical className="h-4 w-4 text-current opacity-0 transition-opacity group-hover:opacity-40" />
         <div className="flex items-center gap-0.5" ref={colorPickerRef}>
           {/* Color picker button - always visible on mobile, hover on desktop */}
           <button
@@ -112,7 +118,8 @@ function StickyNoteContent({ note, provided, snapshot }) {
               e.stopPropagation()
               setShowColorPicker(!showColorPicker)
             }}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600 active:scale-90 dark:hover:bg-white/20 dark:hover:text-slate-300 transition md:opacity-0 md:group-hover:opacity-100"
+            onMouseDown={(e) => e.stopPropagation()}
+            className="rounded-lg p-1.5 text-current opacity-60 transition hover:bg-black/10 hover:opacity-100 active:scale-90 md:opacity-0 md:group-hover:opacity-60 md:hover:opacity-100"
             aria-label="Zmień kolor notatki"
           >
             <Palette className="h-4 w-4" />
@@ -120,7 +127,10 @@ function StickyNoteContent({ note, provided, snapshot }) {
 
           {/* Color picker dropdown */}
           {showColorPicker && (
-            <div className="absolute right-0 top-full mt-1 z-20 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg p-2">
+            <div
+              className="absolute right-0 top-full mt-1 z-20 rounded-lg border border-slate-200 bg-white shadow-lg p-2 dark:border-slate-700 dark:bg-slate-800"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
               <div className="grid grid-cols-4 gap-2">
                 {STICKY_COLORS.map((c) => (
                   <button
@@ -150,7 +160,8 @@ function StickyNoteContent({ note, provided, snapshot }) {
           {/* Delete button - always visible on mobile, hover on desktop */}
           <button
             onClick={confirmDelete}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 active:scale-90 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 transition md:opacity-0 md:group-hover:opacity-100"
+            onMouseDown={(e) => e.stopPropagation()}
+            className="rounded-lg p-1.5 text-current opacity-60 transition hover:bg-rose-500/15 hover:text-rose-800 hover:opacity-100 active:scale-90 md:opacity-0 md:group-hover:opacity-60 md:hover:opacity-100"
             aria-label="Usuń notatkę"
           >
             <Trash2 className="h-4 w-4" />
@@ -177,10 +188,8 @@ function StickyNoteContent({ note, provided, snapshot }) {
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
         placeholder="Treść notatki…"
-        className={`w-full min-h-[80px] resize-none bg-transparent outline-none text-sm leading-relaxed placeholder:text-slate-400 focus:ring-0 transition-colors ${
-          isEditing
-            ? 'bg-white/50 dark:bg-white/10 ring-2 ring-navy-500/30'
-            : 'hover:bg-white/30 dark:hover:bg-white/5'
+        className={`w-full min-h-[88px] resize-none rounded-md bg-transparent outline-none focus:ring-0 transition-colors ${
+          isEditing ? 'bg-white/40 ring-2 ring-black/10' : 'hover:bg-white/20'
         }`}
         spellCheck={false}
       />
