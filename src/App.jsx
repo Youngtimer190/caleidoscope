@@ -73,7 +73,7 @@ function AppInner() {
 
       <main className="relative z-0 flex min-w-0 flex-1 flex-col">
         <TopBar />
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-24 pt-5 sm:px-6 md:pb-8 lg:px-8 xl:max-w-[1400px] xl:mx-auto xl:w-full">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-24 pt-5 sm:px-6 md:pb-8 lg:px-8">
           <ActiveView />
         </div>
       </main>

@@ -50,7 +50,7 @@ function BoardViewInner() {
         <p className="mt-0.5 text-sm capitalize text-slate-500 dark:text-slate-400">{todayTitle}</p>
       </header>
 
-      <div className="xl:max-w-[1300px]">
+      <div>
         <CalendarFilter onChange={handleCalChange} />
 
         {/* Separator pod filtrem */}

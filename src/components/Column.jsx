@@ -61,7 +61,7 @@ export default function Column({ droppableId, config, tasks }) {
       {(provided, snapshot) => (
         <section
           ref={columnRef}
-          className="flex w-full shrink-0 flex-col rounded-2xl bg-slate-900/[.03] md:w-[318px] dark:bg-white/[.03]"
+          className="flex w-full shrink-0 flex-col rounded-2xl bg-slate-900/[.03] md:w-auto md:flex-1 md:min-w-[300px] dark:bg-white/[.03]"
         >
           <header className="flex items-center gap-2 px-3 pb-2 pt-3">
             <span className={`h-2 w-2 rounded-full ${config.dot}`} />
