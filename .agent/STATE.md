@@ -63,3 +63,10 @@ Dodanie zadania z przypomnieniem push → zmiana treści → zapis → w godzini
 
 ### Następny krok
 Wykonać pkt 1-3, `npm run build`, test na iPhonie: dodaj zadanie z przypomnieniem (minutę do przodu), edytuj treść, zapisz → dokładnie jedno powiadomienie.
+
+### Wykonane 2026-12-16 (naprawa)
+- `store.jsx`: reducer `update` przyjmuje `action.from`; `addTask` podmienia widmo `t-...` przez `update` z `from`; dodane `resolveTaskId` (mapa + fallback po tytule) i wystawione w `api`.
+- `TaskModal.jsx`: `save()` najpierw `resolveTaskId(taskId)`, potem cancel+schedule na prawdziwym UUID; brak UUID = brak harmonogramu (nie tworzy osieroconego wiersza).
+- `task-reminder` (action `schedule`): przed insertem anuluje aktywne wiersze tego samego `user_id`+`task_id` (deduplikacja przy podwójnym zapisie).
+- Dowody: `npm run build` EXIT=0; `supabase functions deploy task-reminder --yes` → "Deployed Functions."; commit `db56303` wypchnięty na GitHub (Vercel: wdrożyć `vercel --prod` jeśli auto-deploy z gałęzi nie działa).
+- Ryzyko known: stare wiersze `push_schedules` z `task_id IS NULL` (jeśli jeszcze aktywne) nie da się anulować po task_id — do ręcznego sprzątania SQL-em; testowe z 14.12 są już `sent`.
