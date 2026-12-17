@@ -99,6 +99,10 @@
     input, textarea, select {
       font-size: 16px !important;
     }
+    /* Wyjątek: sticky notes mają własny rozmiar czcionki, iOS i tak je skaluje przy focusie */
+    .sticky-paper textarea {
+      font-size: 1.6rem !important;
+    }
   }
   /* Widoczny focus ring dla nawigacji klawiaturą (nie myszą) */
   :focus-visible {
@@ -213,9 +217,9 @@
 }
 .sticky-paper textarea {
   font-family: var(--font-hand);
-  font-size: 1.3rem;
+  font-size: 1.6rem;
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.45;
 }
 .sticky-paper textarea::placeholder {
   opacity: 0.4;
